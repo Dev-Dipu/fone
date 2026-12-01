@@ -185,7 +185,7 @@ const ProductSection = () => {
         {/* Left Feature Callout */}
         <div
           ref={leftSpecRef}
-          className="order-2 md:order-1 mt-10 md:mt-0 text-left max-w-[290px] md:max-w-[300px] justify-self-start md:-mt-16"
+          className="order-2 md:order-1 mt-10 md:-mt-16 text-left max-w-[290px] md:max-w-[300px] justify-self-start"
         >
           <h3 className="text-[11px] md:text-[clamp(11px,1.1vw,14px)] font-semibold uppercase tracking-[-0.02em] leading-tight text-white">
             <ScrambleText text={activeProduct.leftSpec.title} />
