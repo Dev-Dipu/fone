@@ -36,12 +36,25 @@ const Hero = () => {
               ))}
             </nav>
 
-            <a
-              href="#instagram"
-              className="text-[clamp(11px,1.16vw,13px)] font-semibold tracking-[-0.02em] leading-none uppercase hover:opacity-70 transition-opacity"
-            >
-              <ScrambleText text="IG" triggerOnHover />
-            </a>
+            <div className="flex items-center gap-1 text-[clamp(11px,1.16vw,13px)] font-semibold tracking-[-0.02em] leading-none uppercase">
+              <a
+                href="https://www.instagram.com/vivekvisualss"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:opacity-70 transition-opacity"
+              >
+                <ScrambleText text="IG" triggerOnHover />
+              </a>
+              <span>,</span>
+              <a
+                href="https://www.instagram.com/developer_dipu_/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:opacity-70 transition-opacity"
+              >
+                <ScrambleText text="IG2" triggerOnHover />
+              </a>
+            </div>
 
             <p className="text-[clamp(11px,1.18vw,14px)] font-semibold tracking-[-0.025em] leading-[1.22] text-white/95 max-w-full sm:max-w-none">
               <ScrambleText
