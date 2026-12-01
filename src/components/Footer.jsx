@@ -146,8 +146,10 @@ const Footer = () => {
             <h2 className="text-[12px] lg:text-[clamp(12px,1.05vw,14px)] font-semibold uppercase tracking-[-0.02em] leading-none text-white">
               <ScrambleText text="STAY IN THE FAST LANE" />
             </h2>
-            <p className="mt-2.5 text-[12px] lg:text-[clamp(12px,1.05vw,14px)] font-medium tracking-[-0.02em] leading-snug text-white/90">
-              <ScrambleText text="Get updates on new drops, latest gear and exclusive releases." />
+            <p className="mt-2.5 text-[11.5px] sm:text-[12px] lg:text-[clamp(12px,1.05vw,14px)] font-medium tracking-[-0.02em] leading-snug text-white/90">
+              <ScrambleText text="Get updates on new drops," />{' '}
+              <br className="lg:hidden" />
+              <ScrambleText text="latest gear and exclusive releases." />
             </p>
           </div>
 
