@@ -83,7 +83,6 @@ const Loader = ({ onComplete }) => {
     let disposed = false;
     let started = false;
     let mainTl = null;
-    let morphTl = null;
     let chargeTween = null;
 
     // Ensure Lenis stays paused while Loader covers viewport
@@ -174,65 +173,64 @@ const Loader = ({ onComplete }) => {
 
       mainTl.to([topBar, bottomTrack], {
         opacity: 0,
-        duration: 0.3,
+        duration: 0.28,
         ease: 'power2.out',
-      }, '<+0.06');
+      }, '<+0.05');
 
-      // Phase 4: Morph Loader into Home Hero (SF 16 glides cleanly onto Hero's #hero-sf16 + Hero settles in)
+      // Compute morph landing geometry before zooming Hero so coordinates match final 1x Hero #hero-sf16
+      const morphTargets = { dx: 0, dy: 0, scale: 0.9, ready: false };
+
       mainTl.add(() => {
         setExiting(true);
         const heroSection = document.getElementById('home');
         const heroSf16 = document.getElementById('hero-sf16');
-        if (!heroSection || !heroSf16) {
-          finishLoader();
-          return;
-        }
+        if (!heroSection || !heroSf16) return;
 
-        // Measure Hero resting position BEFORE applying entry zoom scale so landing coordinates are pixel-exact
         const sourceRect = brand.getBoundingClientRect();
         const targetRect = heroSf16.getBoundingClientRect();
-        const dx = (targetRect.left + targetRect.width / 2) - (sourceRect.left + sourceRect.width / 2);
-        const dy = (targetRect.top + targetRect.height / 2) - (sourceRect.top + sourceRect.height / 2);
-        const targetScale = targetRect.height > 0 && sourceRect.height > 0
+        morphTargets.dx = (targetRect.left + targetRect.width / 2) - (sourceRect.left + sourceRect.width / 2);
+        morphTargets.dy = (targetRect.top + targetRect.height / 2) - (sourceRect.top + sourceRect.height / 2);
+        morphTargets.scale = targetRect.height > 0 && sourceRect.height > 0
           ? targetRect.height / sourceRect.height
           : 0.9;
+        morphTargets.ready = true;
 
-        // Prime Hero subtly zoomed-in underneath while hiding Hero's duplicate SF 16 during flight
         gsap.set(heroSf16, { opacity: 0 });
         gsap.set(heroSection, { scale: 1.06, opacity: 0.25, transformOrigin: '50% 50%' });
-
-        morphTl = gsap.timeline({ onComplete: finishLoader });
-
-        morphTl.to(backdrop, {
-          opacity: 0,
-          scale: 1.05,
-          duration: 0.78,
-          ease: 'power3.inOut',
-        }, 0);
-
-        morphTl.to(heroSection, {
-          scale: 1,
-          opacity: 1,
-          duration: 0.85,
-          ease: 'power3.out',
-        }, 0);
-
-        morphTl.to(brand, {
-          x: dx,
-          y: dy,
-          scale: targetScale,
-          duration: 0.78,
-          ease: 'expo.inOut',
-        }, 0);
-
-        // Pixel-exact handoff from Loader SF 16 to Hero #hero-sf16
-        morphTl.set(heroSf16, { opacity: 1 }, 0.74);
-        morphTl.to(brand, {
-          opacity: 0,
-          duration: 0.14,
-          ease: 'power1.out',
-        }, 0.74);
       });
+
+      // Phase 4: Unified GSAP morph into Hero (SF 16 glides cleanly onto #hero-sf16 as Hero settles in)
+      mainTl.addLabel('morph');
+
+      mainTl.to(backdrop, {
+        opacity: 0,
+        scale: 1.05,
+        duration: 0.78,
+        ease: 'power3.inOut',
+      }, 'morph');
+
+      mainTl.to('#home', {
+        scale: 1,
+        opacity: 1,
+        duration: 0.84,
+        ease: 'power3.out',
+      }, 'morph');
+
+      mainTl.to(brand, {
+        x: () => morphTargets.dx,
+        y: () => morphTargets.dy,
+        scale: () => morphTargets.scale,
+        duration: 0.78,
+        ease: 'expo.inOut',
+      }, 'morph');
+
+      mainTl.set('#hero-sf16', { opacity: 1 }, 'morph+=0.73');
+      mainTl.to(brand, {
+        opacity: 0,
+        duration: 0.14,
+        ease: 'power1.out',
+        onComplete: finishLoader,
+      }, 'morph+=0.73');
     };
 
     const readinessPromises = [];
@@ -260,7 +258,6 @@ const Loader = ({ onComplete }) => {
       window.clearTimeout(fallbackTimer);
       chargeTween?.kill();
       mainTl?.kill();
-      morphTl?.kill();
       cleanupHeroOverrides();
       unlockScroll();
     };
