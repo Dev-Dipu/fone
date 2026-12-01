@@ -91,7 +91,7 @@ const Footer = () => {
 
         {/* Brand Display Wordmark */}
         <div className="mt-[clamp(24px,4vh,44px)] pb-[clamp(6px,1vh,12px)] w-full flex justify-center">
-          <p className="font-['eurolt'] italic font-bold uppercase tracking-[-0.055em] leading-[0.82] text-white text-center whitespace-nowrap text-[clamp(2.1rem,9.1vw,9.2rem)]">
+          <p className="font-['eurolt'] italic font-bold uppercase tracking-[-0.08em] leading-[0.82] text-white text-center whitespace-nowrap text-[clamp(2.1rem,9.1vw,9.2rem)]">
             SPEED FORMULA
           </p>
         </div>
