@@ -155,7 +155,7 @@ const ProductSection = () => {
     <section
       id="products"
       aria-label="Featured racing gear"
-      className="relative w-full min-h-dvh overflow-hidden bg-black flex items-center px-5 md:px-[clamp(16px,1.5vw,28px)] pt-12 pb-8 md:py-10 select-none"
+      className="relative w-full min-h-dvh overflow-hidden bg-black flex items-center px-5 md:px-[clamp(16px,1.5vw,28px)] pt-14 pb-6 md:py-10 select-none"
     >
       {/* WebGL Shader Backdrop with Speed-Warp Transition & Scroll Parallax */}
       <ShaderTransitionMedia
@@ -175,11 +175,17 @@ const ProductSection = () => {
         className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 sm:h-28 bg-gradient-to-b from-black via-black/45 to-transparent"
       />
 
+      {/* Bottom Readability Gradient */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-64 md:h-40 bg-gradient-to-t from-black via-black/80 to-transparent"
+      />
+
       <div className="relative z-20 w-full grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-5 md:gap-6">
         {/* Left Feature Callout */}
         <div
           ref={leftSpecRef}
-          className="order-2 md:order-1 mt-3 md:mt-0 text-left max-w-[290px] md:max-w-[300px] justify-self-start md:-mt-16"
+          className="order-2 md:order-1 mt-10 md:mt-0 text-left max-w-[290px] md:max-w-[300px] justify-self-start md:-mt-16"
         >
           <h3 className="text-[11px] md:text-[clamp(11px,1.1vw,14px)] font-semibold uppercase tracking-[-0.02em] leading-tight text-white">
             <ScrambleText text={activeProduct.leftSpec.title} />
