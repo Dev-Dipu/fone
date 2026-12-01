@@ -1,4 +1,10 @@
+import { useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import ScrambleText from './ScrambleText';
+import FooterBgShader from './FooterBgShader';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const EXPLORE_LINKS = [
   'Shop All',
@@ -28,9 +34,110 @@ const SUBSCRIBE_CLIP = {
     'polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px))',
 };
 
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const easeOutCubic = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+
 const Footer = () => {
+  const footerRef = useRef(null);
+  const wordmarkRef = useRef(null);
+  const driverRef = useRef(null);
+  const bgParallaxRef = useRef(0);
+
+  useEffect(() => {
+    const footer = footerRef.current;
+    const wordmark = wordmarkRef.current;
+    const driver = driverRef.current;
+    if (!footer || !wordmark || !driver) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const state = {
+      targetProgress: reducedMotion ? 1 : 0,
+      smoothedProgress: reducedMotion ? 1 : 0,
+      rafId: 0,
+      disposed: false,
+    };
+
+    const applyTransforms = (p) => {
+      const wordmarkEase = easeOutCubic(p);
+      const wordmarkY = (1 - wordmarkEase) * 90;
+      const wordmarkOpacity = 0.08 + 0.92 * clamp01(p / 0.75);
+
+      wordmark.style.transform = `translate3d(0, ${wordmarkY.toFixed(2)}px, 0)`;
+      wordmark.style.opacity = `${wordmarkOpacity.toFixed(3)}`;
+
+      // Foreground driver settles exactly at bottom-0 (0px) once footer reaches full scroll
+      const driverY = (1 - easeOutCubic(p)) * 46;
+      driver.style.transform = `translate3d(0, ${driverY.toFixed(2)}px, 0)`;
+
+      // Background shader depth parallax settles cleanly at 0
+      bgParallaxRef.current = (1 - p) * -0.035;
+    };
+
+    const stepLerp = () => {
+      state.rafId = 0;
+      if (state.disposed) return;
+
+      const diff = state.targetProgress - state.smoothedProgress;
+      if (Math.abs(diff) < 0.0005) {
+        state.smoothedProgress = state.targetProgress;
+        applyTransforms(state.smoothedProgress);
+        return;
+      }
+
+      state.smoothedProgress += diff * 0.135;
+      applyTransforms(state.smoothedProgress);
+      state.rafId = window.requestAnimationFrame(stepLerp);
+    };
+
+    const scheduleLerp = () => {
+      if (!state.rafId && !state.disposed) {
+        state.rafId = window.requestAnimationFrame(stepLerp);
+      }
+    };
+
+    applyTransforms(state.smoothedProgress);
+
+    const updateProgressFromRect = () => {
+      if (reducedMotion || state.disposed) return;
+      const vh = window.innerHeight || 1;
+      const rect = footer.getBoundingClientRect();
+      const startTop = vh * 0.96;
+      const totalTravel = Math.max(1, startTop - (vh - rect.height));
+      const raw = clamp01((startTop - rect.top) / totalTravel);
+      const atBottom = rect.bottom <= vh + 1.5;
+      state.targetProgress = atBottom ? 1 : raw;
+      scheduleLerp();
+    };
+
+    const gsapCtx = gsap.context(() => {
+      ScrollTrigger.create({
+        trigger: footer,
+        start: 'top 96%',
+        end: 'bottom bottom',
+        invalidateOnRefresh: true,
+        onUpdate: updateProgressFromRect,
+        onRefresh: updateProgressFromRect,
+      });
+    }, footerRef);
+
+    window.addEventListener('scroll', updateProgressFromRect, { passive: true });
+    window.addEventListener('resize', updateProgressFromRect, { passive: true });
+    updateProgressFromRect();
+
+    return () => {
+      state.disposed = true;
+      window.removeEventListener('scroll', updateProgressFromRect);
+      window.removeEventListener('resize', updateProgressFromRect);
+      gsapCtx.revert();
+      if (state.rafId) window.cancelAnimationFrame(state.rafId);
+    };
+  }, []);
+
   return (
-    <footer className="relative w-full bg-black text-white overflow-hidden select-none">
+    <footer
+      ref={footerRef}
+      className="relative w-full bg-black text-white overflow-hidden select-none"
+    >
       {/* Upper Black Section */}
       <div className="relative z-10 w-full px-[clamp(16px,1.5vw,28px)] pt-[clamp(28px,5vh,48px)]">
         {/* Top Row: Newsletter Copy + Email Form */}
@@ -94,16 +201,21 @@ const Footer = () => {
           </div>
         </div>
 
-        {/* Brand Display Wordmark */}
-        <div className="mt-[clamp(24px,4vh,44px)] pb-[clamp(6px,1vh,12px)] w-full flex justify-center">
-          <p className="font-['eurolt'] italic font-bold uppercase tracking-[-0.08em] leading-[0.82] text-white text-center whitespace-nowrap text-[clamp(2.4rem,10.8vw,11.5rem)]">
+        {/* Brand Display Wordmark (overflow-hidden mask for scroll lerp rise) */}
+        <div className="mt-[clamp(24px,4vh,44px)] pb-[clamp(6px,1vh,12px)] w-full flex justify-center overflow-hidden">
+          <p
+            ref={wordmarkRef}
+            className="font-['eurolt'] italic font-bold uppercase tracking-[-0.08em] leading-[0.82] text-white text-center whitespace-nowrap text-[clamp(2.4rem,10.8vw,11.5rem)] will-change-transform"
+          >
             SPEED FORMULA
           </p>
         </div>
       </div>
 
-      {/* Lower Red Background Band */}
-      <div className="relative w-full h-[clamp(180px,24vw,330px)] bg-[url('/images/red-bg-footer.png')] bg-cover bg-center flex flex-col justify-end px-[clamp(16px,1.5vw,28px)] pb-[clamp(14px,2.2vh,24px)]">
+      {/* Lower Red Background Band with Interactive WebGL Ember Shader */}
+      <div className="relative w-full h-[clamp(180px,24vw,330px)] overflow-hidden flex flex-col justify-end px-[clamp(16px,1.5vw,28px)] pb-[clamp(14px,2.2vh,24px)]">
+        <FooterBgShader parallaxRef={bgParallaxRef} />
+
         {/* Bottom Legal, Credits & Social Row */}
         <div className="relative z-30 flex flex-col md:grid md:grid-cols-3 items-start md:items-center gap-2 text-[clamp(11px,0.95vw,13px)] font-semibold uppercase tracking-[-0.02em] leading-none text-white">
           <p className="md:justify-self-start">
@@ -128,7 +240,7 @@ const Footer = () => {
               rel="noopener noreferrer"
               className="hover:opacity-75 transition-opacity"
             >
-              <ScrambleText text="@DEV_DIPU" triggerOnHover />
+              <ScrambleText text="@DEVELOPER_DIPU_" triggerOnHover />
             </a>
           </p>
 
@@ -153,12 +265,13 @@ const Footer = () => {
         </div>
       </div>
 
-      {/* Centered Driver Foreground Image */}
+      {/* Centered Driver Foreground Image (parallax settles strictly at bottom-0) */}
       <img
+        ref={driverRef}
         src="/images/driver-footer.png"
         alt="Scuderia Ferrari racing driver"
         draggable="false"
-        className="pointer-events-none select-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20 h-[clamp(300px,44vw,580px)] w-auto max-w-none object-contain"
+        className="pointer-events-none select-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20 h-[clamp(300px,44vw,580px)] w-auto max-w-none object-contain will-change-transform"
       />
     </footer>
   );

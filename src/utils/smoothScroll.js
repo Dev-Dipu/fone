@@ -7,6 +7,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 let lenisInstance = null;
 let tickerCallback = null;
+let loadHandler = null;
 
 const DEFAULT_OPTIONS = {
   lerp: 0.045,
@@ -45,6 +46,9 @@ export const initSmoothScroll = (options = {}) => {
   gsap.ticker.add(onTick);
   gsap.ticker.lagSmoothing(0);
 
+  loadHandler = () => ScrollTrigger.refresh();
+  window.addEventListener('load', loadHandler);
+
   return () => {
     if (lenisInstance === instance) {
       destroySmoothScroll();
@@ -80,6 +84,11 @@ export const scrollToTarget = (target, options = {}) => {
  * Stops the GSAP ticker callback and destroys the active Lenis instance.
  */
 export const destroySmoothScroll = () => {
+  if (loadHandler) {
+    window.removeEventListener('load', loadHandler);
+    loadHandler = null;
+  }
+
   if (tickerCallback) {
     gsap.ticker.remove(tickerCallback);
     tickerCallback = null;

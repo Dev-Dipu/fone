@@ -212,7 +212,7 @@ const TrackShaderSection = ({
       const params = shaderParamsRef.current;
       const diff = params.targetProgress - params.smoothedProgress;
       params.smoothedProgress =
-        Math.abs(diff) < 0.0003 ? params.targetProgress : params.smoothedProgress + diff * 0.09;
+        Math.abs(diff) < 0.0003 ? params.targetProgress : params.smoothedProgress + diff * 0.22;
 
       params.mouseX += (params.targetMouseX - params.mouseX) * 0.08;
       params.mouseY += (params.targetMouseY - params.mouseY) * 0.08;
@@ -304,14 +304,17 @@ const TrackShaderSection = ({
       ScrollTrigger.create({
         trigger: section,
         start: 'top top',
-        end: '+=200%',
+        end: '+=240%',
         pin: true,
         scrub: true,
         anticipatePin: 1,
+        invalidateOnRefresh: true,
         onUpdate: (self) => {
+          // Complete track & water-flow by 85% of pinned scroll so animation finishes cleanly before unpinning
+          const mappedProgress = clamp01(self.progress / 0.85);
           shaderParamsRef.current.targetProgress = Math.max(
             clamp01(initialProgress),
-            clamp01(self.progress)
+            mappedProgress
           );
         },
       });

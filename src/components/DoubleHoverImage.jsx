@@ -5,11 +5,15 @@ const POLYGON_SAMPLES = 48;
 
 const DoubleHoverImage = ({
   src,
+  hoverSrc,
   alt,
   className = '',
   parallaxSpeed = 0.09,
+  grayscale = true,
+  bottomGrayscale = false,
   children,
 }) => {
+  const revealSrc = hoverSrc || src;
   const containerRef = useRef(null);
   const bottomRef = useRef(null);
   const topRef = useRef(null);
@@ -246,17 +250,24 @@ const DoubleHoverImage = ({
       >
         <img
           ref={bottomImgRef}
-          src={src}
+          src={revealSrc}
           alt=""
           aria-hidden="true"
+          style={
+            bottomGrayscale
+              ? { filter: 'grayscale(100%) contrast(1.06) brightness(0.95)' }
+              : undefined
+          }
           className="absolute left-0 -top-[12%] w-full h-[124%] object-cover pointer-events-none select-none will-change-transform"
         />
       </div>
 
-      {/* Top Grey-Toned Layer (clipped away with evenodd polygon on hover) */}
+      {/* Top Layer (clipped away with evenodd polygon on hover) */}
       <div
         ref={topRef}
-        style={{ filter: 'grayscale(100%) contrast(1.06) brightness(0.95)' }}
+        style={
+          grayscale ? { filter: 'grayscale(100%) contrast(1.06) brightness(0.95)' } : undefined
+        }
         className="absolute inset-0 z-10 overflow-hidden"
       >
         <img

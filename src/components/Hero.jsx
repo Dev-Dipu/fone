@@ -83,8 +83,11 @@ const Hero = () => {
 
       {/* Bottom Center Model Title */}
       <div className="relative z-10 w-full flex flex-col items-center text-center">
-        <h2 className="font-['eurolt'] font-normal not-italic uppercase tracking-[-0.06em] leading-[0.82] text-[clamp(1.75rem,min(4.8vw,7.3vh),4.75rem)]">
-          <ScrambleText text="SP 26" />
+        <h2
+          id="hero-sf16"
+          className="font-['eurolt'] font-normal not-italic uppercase tracking-[-0.06em] leading-[0.82] text-[clamp(1.75rem,min(4.8vw,7.3vh),4.75rem)]"
+        >
+          <ScrambleText text="SF 16" />
         </h2>
         <p className="mt-2.5 sm:mt-3 text-[clamp(11px,1.16vw,13px)] font-semibold tracking-[-0.02em] leading-none uppercase text-white/95">
           <ScrambleText text="ENGINEERED FOR PERFORMANCE." />
