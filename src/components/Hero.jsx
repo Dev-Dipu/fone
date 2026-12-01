@@ -1,13 +1,44 @@
+import { useEffect, useRef } from 'react';
 import ScrambleText from './ScrambleText';
 
 const NAV_ITEMS = ['HOME', 'PRODUCTS', 'RACING', 'ABOUT'];
 
-const Hero = () => {
+const Hero = ({ playVideo = false }) => {
+  const videoRef = useRef(null);
+  const hasPlayedRef = useRef(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !playVideo || hasPlayedRef.current) return;
+
+    hasPlayedRef.current = true;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.currentTime = 0;
+
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {});
+    }
+  }, [playVideo]);
+
   return (
     <section
       id="home"
-      className="hero relative h-dvh w-full overflow-hidden bg-[url('/images/herobg.png')] bg-cover bg-center flex flex-col justify-between px-[clamp(16px,1.5vw,28px)] pt-[clamp(22px,4.2vh,38px)] pb-[clamp(14px,2.2vh,26px)] select-none"
+      className="hero relative h-dvh w-full overflow-hidden bg-black flex flex-col justify-between px-[clamp(16px,1.5vw,28px)] pt-[clamp(22px,4.2vh,38px)] pb-[clamp(14px,2.2vh,26px)] select-none"
     >
+      {/* Background Video (plays once muted without controls after loader completes) */}
+      <video
+        ref={videoRef}
+        src="/video/herobgvideo.mp4"
+        muted
+        playsInline
+        preload="auto"
+        disablePictureInPicture
+        aria-hidden="true"
+        tabIndex={-1}
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-center"
+      />
       {/* Top Overlay Content */}
       <div className="relative z-10 w-full flex flex-col">
         {/* Upper Row: Headline Left + Nav/Social/Description Right */}

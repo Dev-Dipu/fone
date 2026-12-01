@@ -24,7 +24,7 @@
   src: url('/fonts/intervar.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {
@@ -32,5 +32,5 @@
   src: url('/fonts/eurolt.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal italic;
-  font-display: swap;
+  font-display: block;
 }

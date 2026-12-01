@@ -29,7 +29,6 @@ const GallerySection = () => {
           alt="Classic number 12 Niki Lauda Ferrari Formula 1 car"
           className="w-full sm:col-span-2 aspect-[1280/680]"
           parallaxSpeed={0.09}
-          grayscale={false}
           bottomGrayscale
         >
           {/* Bottom Transition Gradient */}

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Loader from './components/Loader';
 import Hero from './components/Hero';
 import GallerySection from './components/GallerySection';
@@ -6,18 +6,91 @@ import ProductSection from './components/ProductSection';
 import TrackShaderSection from './components/TrackShaderSection';
 import Footer from './components/Footer';
 import CustomScrollbar from './components/CustomScrollbar';
-import { initSmoothScroll } from './utils/smoothScroll';
+import ComingSoonPage from './components/ComingSoonPage';
+import { getSmoothScroll, initSmoothScroll, scrollToTarget } from './utils/smoothScroll';
 
 const App = () => {
+  const [heroVideoReady, setHeroVideoReady] = useState(false);
+  const [comingSoon, setComingSoon] = useState(false);
+
+  const handleMorphStart = useCallback(() => {
+    setHeroVideoReady(true);
+  }, []);
+
+  const handleBackHome = useCallback(() => {
+    setComingSoon(false);
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    window.requestAnimationFrame(() => {
+      getSmoothScroll()?.start();
+      scrollToTarget(0, { immediate: true });
+      window.scrollTo(0, 0);
+    });
+  }, []);
+
   useEffect(() => {
-    return initSmoothScroll();
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    window.scrollTo(0, 0);
+
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+
+    const cleanupSmoothScroll = initSmoothScroll();
+    getSmoothScroll()?.scrollTo(0, { immediate: true });
+
+    const handleBeforeUnload = () => {
+      window.scrollTo(0, 0);
+    };
+
+    // Intercept anchor clicks whose target section does not exist and route them to ComingSoonPage
+    const handleDocumentClick = (e) => {
+      const anchor = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      if (!anchor) return;
+
+      const href = anchor.getAttribute('href') || '';
+      if (!href.startsWith('#')) return;
+
+      const targetId = href.slice(1);
+      const targetEl = targetId ? document.getElementById(targetId) : null;
+      if (!targetEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.history.pushState({ comingSoon: true }, '', `#${targetId || 'coming-soon'}`);
+        setComingSoon(true);
+      }
+    };
+
+    const handlePopState = () => {
+      const hashId = window.location.hash ? window.location.hash.slice(1) : '';
+      if (hashId && !document.getElementById(hashId)) {
+        setComingSoon(true);
+      } else {
+        setComingSoon(false);
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('click', handleDocumentClick, true);
+    window.addEventListener('popstate', handlePopState);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('click', handleDocumentClick, true);
+      window.removeEventListener('popstate', handlePopState);
+      cleanupSmoothScroll();
+    };
   }, []);
 
   return (
     <main className="main min-h-screen w-full bg-black text-white font-['inter']">
-      <Loader />
+      <Loader onMorphStart={handleMorphStart} />
+      {comingSoon && <ComingSoonPage onBackHome={handleBackHome} />}
       <CustomScrollbar />
-      <Hero />
+      <Hero playVideo={heroVideoReady} />
       <GallerySection />
       <ProductSection />
       <TrackShaderSection />

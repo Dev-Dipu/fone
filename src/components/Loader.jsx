@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
+import { createLoaderMorphProgram } from '../shaders/loaderMorphShader';
 import { getSmoothScroll } from '../utils/smoothScroll';
 
 const MIN_COUNT = 1;
@@ -7,9 +8,10 @@ const MAX_COUNT = 16;
 
 const formatCount = (num) => String(num).padStart(2, '0');
 
-const Loader = ({ onComplete }) => {
+const Loader = ({ onMorphStart, onComplete }) => {
   const overlayRef = useRef(null);
   const backdropRef = useRef(null);
+  const morphCanvasRef = useRef(null);
   const topBarRef = useRef(null);
   const brandRef = useRef(null);
   const countRef = useRef(null);
@@ -24,6 +26,7 @@ const Loader = ({ onComplete }) => {
   useEffect(() => {
     const overlay = overlayRef.current;
     const backdrop = backdropRef.current;
+    const morphCanvas = morphCanvasRef.current;
     const topBar = topBarRef.current;
     const brand = brandRef.current;
     const countEl = countRef.current;
@@ -31,7 +34,17 @@ const Loader = ({ onComplete }) => {
     const car = carRef.current;
     const line = lineRef.current;
 
-    if (!overlay || !backdrop || !topBar || !brand || !countEl || !bottomTrack || !car || !line) {
+    if (
+      !overlay ||
+      !backdrop ||
+      !morphCanvas ||
+      !topBar ||
+      !brand ||
+      !countEl ||
+      !bottomTrack ||
+      !car ||
+      !line
+    ) {
       return;
     }
 
@@ -62,9 +75,11 @@ const Loader = ({ onComplete }) => {
 
     if (reducedMotion) {
       countEl.textContent = formatCount(MAX_COUNT);
+      gsap.set([topBar, brand], { opacity: 1 });
       gsap.set(line, { scaleX: 1 });
       const timer = window.setTimeout(() => {
         setExiting(true);
+        onMorphStart?.();
         gsap.to(overlay, {
           opacity: 0,
           duration: 0.35,
@@ -84,13 +99,67 @@ const Loader = ({ onComplete }) => {
     let started = false;
     let mainTl = null;
     let chargeTween = null;
+    let morphRafId = 0;
 
-    // Ensure Lenis stays paused while Loader covers viewport
+    // Initialize TrackShader-inspired liquid wave reveal WebGL context ahead of morph
+    const gl =
+      morphCanvas.getContext('webgl2', { antialias: true, alpha: true }) ||
+      morphCanvas.getContext('webgl', { antialias: true, alpha: true });
+    const program = gl ? createLoaderMorphProgram(gl) : null;
+    let quadBuffer = null;
+    let aPositionLoc = -1;
+    let uniforms = null;
+
+    if (gl && program) {
+      quadBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
+      aPositionLoc = gl.getAttribLocation(program, 'aPosition');
+      uniforms = {
+        uResolution: gl.getUniformLocation(program, 'uResolution'),
+        uProgress: gl.getUniformLocation(program, 'uProgress'),
+        uTime: gl.getUniformLocation(program, 'uTime'),
+      };
+    }
+
+    const syncMorphCanvas = () => {
+      const rect = overlay.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (morphCanvas.width !== w || morphCanvas.height !== h) {
+        morphCanvas.width = w;
+        morphCanvas.height = h;
+      }
+      if (gl) {
+        gl.viewport(0, 0, w, h);
+      }
+    };
+
+    const drawMorphWave = (progress, timeSec) => {
+      if (!gl || !program || morphCanvas.width <= 0) return false;
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+      gl.enableVertexAttribArray(aPositionLoc);
+      gl.vertexAttribPointer(aPositionLoc, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform2f(uniforms.uResolution, morphCanvas.width, morphCanvas.height);
+      gl.uniform1f(uniforms.uProgress, progress);
+      gl.uniform1f(uniforms.uTime, timeSec);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      return true;
+    };
+
     const stopRaf = window.requestAnimationFrame(() => {
       if (!disposed) getSmoothScroll()?.stop();
     });
 
-    // Continuous battery-style sequential charging across the 3 top-right slanted bars
+    // Battery-style sequential charging across the 3 top-right slanted bars
     const bars = barsRef.current.filter(Boolean);
     const chargeState = { step: 0 };
     const updateBatteryBars = (stepVal) => {
@@ -111,6 +180,91 @@ const Loader = ({ onComplete }) => {
       onUpdate: () => updateBatteryBars(chargeState.step),
     });
 
+    const beginLerpedMorph = () => {
+      if (disposed) return;
+      setExiting(true);
+      onMorphStart?.();
+
+      const heroSection = document.getElementById('home');
+      const heroSf16 = document.getElementById('hero-sf16');
+      if (!heroSection || !heroSf16) {
+        finishLoader();
+        return;
+      }
+
+      syncMorphCanvas();
+      const hasWebGL = drawMorphWave(0, performance.now() * 0.001);
+
+      const sourceRect = brand.getBoundingClientRect();
+      const targetRect = heroSf16.getBoundingClientRect();
+      const dx = (targetRect.left + targetRect.width / 2) - (sourceRect.left + sourceRect.width / 2);
+      const dy = (targetRect.top + targetRect.height / 2) - (sourceRect.top + sourceRect.height / 2);
+      const targetScale = targetRect.height > 0 && sourceRect.height > 0
+        ? targetRect.height / sourceRect.height
+        : 0.9;
+
+      // Once WebGL renders solid #c30e19 frame 0, remove CSS fallback so wave curtain alpha reveals cleanly
+      if (hasWebGL) {
+        backdrop.style.opacity = '0';
+      }
+
+      heroSf16.style.opacity = '0';
+      heroSection.style.transformOrigin = '50% 50%';
+      heroSection.style.transform = 'scale(1.045)';
+      heroSection.style.opacity = '0.9';
+
+      let rawP = 0;
+      let smoothP = 0;
+      let lastNow = performance.now();
+
+      const stepMorph = (now) => {
+        if (disposed) return;
+
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001));
+        lastNow = now;
+
+        // Critically damped double-lerp matching TrackShaderSection fluid inertia:
+        // zero initial velocity spike + buttery soft settle into #hero-sf16
+        const rawRate = 1 - Math.exp(-3.5 * dt);
+        const smoothRate = 1 - Math.exp(-5.8 * dt);
+        rawP += (1 - rawP) * rawRate;
+        smoothP += (rawP - smoothP) * smoothRate;
+
+        if (smoothP >= 0.992) {
+          smoothP = 1;
+        }
+
+        if (hasWebGL) {
+          drawMorphWave(smoothP, now * 0.001);
+        } else {
+          backdrop.style.opacity = `${(1 - smoothP).toFixed(4)}`;
+        }
+
+        const currentScale = 1 + (targetScale - 1) * smoothP;
+        brand.style.transform = `translate3d(${(dx * smoothP).toFixed(2)}px, ${(dy * smoothP).toFixed(2)}px, 0) scale(${currentScale.toFixed(4)})`;
+
+        const heroScale = 1.045 - 0.045 * smoothP;
+        const heroAlpha = 0.9 + 0.1 * smoothP;
+        heroSection.style.transform = `scale(${heroScale.toFixed(4)})`;
+        heroSection.style.opacity = `${heroAlpha.toFixed(4)}`;
+
+        if (smoothP >= 1) {
+          heroSf16.style.opacity = '1';
+          gsap.to(brand, {
+            opacity: 0,
+            duration: 0.12,
+            ease: 'power1.out',
+            onComplete: finishLoader,
+          });
+          return;
+        }
+
+        morphRafId = window.requestAnimationFrame(stepMorph);
+      };
+
+      morphRafId = window.requestAnimationFrame(stepMorph);
+    };
+
     const startSequence = () => {
       if (disposed || started) return;
       started = true;
@@ -122,15 +276,21 @@ const Loader = ({ onComplete }) => {
       const carW = carRect.width || 220;
       const endX = Math.max(0, trackW - carW);
 
-      // Keep the glowing white line starting right under the car's rear axle and finishing flush at right end
       const startLineScale = Math.min(0.35, Math.max(0.06, (carW * 0.28) / trackW));
       const progressState = { value: MIN_COUNT, lineScale: startLineScale };
 
       gsap.set(car, { x: 0 });
       gsap.set(line, { scaleX: startLineScale });
       countEl.textContent = formatCount(MIN_COUNT);
+      gsap.to([topBar, brand], {
+        opacity: 1,
+        duration: 0.22,
+        ease: 'power2.out',
+      });
 
-      mainTl = gsap.timeline();
+      mainTl = gsap.timeline({
+        onComplete: beginLerpedMorph,
+      });
 
       // Phase 1: Synchronized 01 -> 16 counter, car sprint, and white ground line completion
       mainTl.to(progressState, {
@@ -151,7 +311,7 @@ const Loader = ({ onComplete }) => {
         ease: 'power2.inOut',
       }, 0);
 
-      // Phase 2: Car reaches track end & SF 16 locks full battery charge
+      // Phase 2: Lock full battery charge at SF 16 + completed white line
       mainTl.add(() => {
         chargeTween?.kill();
         bars.forEach((bar) => {
@@ -162,7 +322,7 @@ const Loader = ({ onComplete }) => {
         line.style.transform = 'scaleX(1)';
       });
 
-      // Phase 3: Car dashes off right edge while top UI & track line gracefully clear for the Hero morph
+      // Phase 3: Clear car, top bar & track line, then launch unified liquid wave + SF 16 lerp morph
       mainTl.to(car, {
         x: trackW + 60,
         opacity: 0,
@@ -176,66 +336,21 @@ const Loader = ({ onComplete }) => {
         duration: 0.28,
         ease: 'power2.out',
       }, '<+0.05');
-
-      // Compute morph landing geometry before zooming Hero so coordinates match final 1x Hero #hero-sf16
-      const morphTargets = { dx: 0, dy: 0, scale: 0.9, ready: false };
-
-      mainTl.add(() => {
-        setExiting(true);
-        const heroSection = document.getElementById('home');
-        const heroSf16 = document.getElementById('hero-sf16');
-        if (!heroSection || !heroSf16) return;
-
-        const sourceRect = brand.getBoundingClientRect();
-        const targetRect = heroSf16.getBoundingClientRect();
-        morphTargets.dx = (targetRect.left + targetRect.width / 2) - (sourceRect.left + sourceRect.width / 2);
-        morphTargets.dy = (targetRect.top + targetRect.height / 2) - (sourceRect.top + sourceRect.height / 2);
-        morphTargets.scale = targetRect.height > 0 && sourceRect.height > 0
-          ? targetRect.height / sourceRect.height
-          : 0.9;
-        morphTargets.ready = true;
-
-        gsap.set(heroSf16, { opacity: 0 });
-        gsap.set(heroSection, { scale: 1.06, opacity: 0.25, transformOrigin: '50% 50%' });
-      });
-
-      // Phase 4: Unified GSAP morph into Hero (SF 16 glides cleanly onto #hero-sf16 as Hero settles in)
-      mainTl.addLabel('morph');
-
-      mainTl.to(backdrop, {
-        opacity: 0,
-        scale: 1.05,
-        duration: 0.78,
-        ease: 'power3.inOut',
-      }, 'morph');
-
-      mainTl.to('#home', {
-        scale: 1,
-        opacity: 1,
-        duration: 0.84,
-        ease: 'power3.out',
-      }, 'morph');
-
-      mainTl.to(brand, {
-        x: () => morphTargets.dx,
-        y: () => morphTargets.dy,
-        scale: () => morphTargets.scale,
-        duration: 0.78,
-        ease: 'expo.inOut',
-      }, 'morph');
-
-      mainTl.set('#hero-sf16', { opacity: 1 }, 'morph+=0.73');
-      mainTl.to(brand, {
-        opacity: 0,
-        duration: 0.14,
-        ease: 'power1.out',
-        onComplete: finishLoader,
-      }, 'morph+=0.73');
     };
 
     const readinessPromises = [];
-    if (document.fonts?.ready) {
-      readinessPromises.push(document.fonts.ready);
+    if (document.fonts) {
+      if (typeof document.fonts.load === 'function') {
+        readinessPromises.push(
+          Promise.allSettled([
+            document.fonts.load('400 48px eurolt'),
+            document.fonts.load('600 14px inter'),
+          ])
+        );
+      }
+      if (document.fonts.ready) {
+        readinessPromises.push(document.fonts.ready);
+      }
     }
     if (!car.complete) {
       readinessPromises.push(
@@ -246,7 +361,7 @@ const Loader = ({ onComplete }) => {
       );
     }
 
-    const fallbackTimer = window.setTimeout(startSequence, 450);
+    const fallbackTimer = window.setTimeout(startSequence, 1800);
     Promise.all(readinessPromises).then(() => {
       window.clearTimeout(fallbackTimer);
       startSequence();
@@ -255,13 +370,16 @@ const Loader = ({ onComplete }) => {
     return () => {
       disposed = true;
       window.cancelAnimationFrame(stopRaf);
+      window.cancelAnimationFrame(morphRafId);
       window.clearTimeout(fallbackTimer);
       chargeTween?.kill();
       mainTl?.kill();
+      if (gl && quadBuffer) gl.deleteBuffer(quadBuffer);
+      if (gl && program) gl.deleteProgram(program);
       cleanupHeroOverrides();
       unlockScroll();
     };
-  }, [onComplete]);
+  }, [onComplete, onMorphStart]);
 
   if (!visible) return null;
 
@@ -275,15 +393,22 @@ const Loader = ({ onComplete }) => {
         exiting ? 'pointer-events-none' : 'pointer-events-auto'
       }`}
     >
-      {/* Maroon Backdrop Layer (crossfades cleanly into Hero during morph) */}
+      {/* Solid #c30e19 Fallback Backdrop (hands off seamlessly to WebGL liquid wave canvas) */}
       <div
         ref={backdropRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 bg-[#c30e19] will-change-transform"
+        className="pointer-events-none absolute inset-0 z-0 bg-[#c30e19]"
+      />
+
+      {/* WebGL Liquid Wave Curtain Canvas */}
+      <canvas
+        ref={morphCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[1] w-full h-full block"
       />
 
       {/* Top Row: Left label + Right charging slanted battery bars */}
-      <div ref={topBarRef} className="relative z-10 w-full flex items-center justify-between">
+      <div ref={topBarRef} className="relative z-10 w-full flex items-center justify-between opacity-0">
         <p className="font-['inter'] text-[clamp(12px,1.05vw,15px)] font-semibold tracking-[-0.02em] leading-none text-white/95">
           Loading experience...
         </p>
@@ -302,11 +427,11 @@ const Loader = ({ onComplete }) => {
         </div>
       </div>
 
-      {/* Center Display: SF 01 -> SF 16 (morphs directly into #hero-sf16) */}
+      {/* Center Display: SF 01 -> SF 16 (falls & morphs with liquid wave into #hero-sf16) */}
       <div className="relative z-10 flex items-center justify-center">
         <div
           ref={brandRef}
-          className="font-['eurolt'] font-normal not-italic uppercase tracking-[-0.06em] leading-[0.82] text-[clamp(2.6rem,5.2vw,4.8rem)] text-white inline-flex items-baseline gap-[0.22em] will-change-transform origin-center"
+          className="font-['eurolt'] font-normal not-italic uppercase tracking-[-0.06em] leading-[0.82] text-[clamp(2.6rem,5.2vw,4.8rem)] text-white inline-flex items-baseline gap-[0.22em] opacity-0 will-change-transform origin-center"
         >
           <span>SF</span>
           <span
