@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 
 const POLYGON_SAMPLES = 48;
+const MOBILE_OR_TOUCH_QUERY = '(hover: none), (pointer: coarse), (max-width: 639px)';
 
 const DoubleHoverImage = ({
   src,
@@ -20,6 +21,10 @@ const DoubleHoverImage = ({
   const bottomImgRef = useRef(null);
   const topImgRef = useRef(null);
 
+  const [isMobileOrTouch, setIsMobileOrTouch] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia(MOBILE_OR_TOUCH_QUERY).matches : false
+  );
+
   const holeRef = useRef({
     x: 0,
     y: 0,
@@ -31,17 +36,32 @@ const DoubleHoverImage = ({
   const leaveTimelineRef = useRef(null);
 
   useEffect(() => {
+    const mq = window.matchMedia(MOBILE_OR_TOUCH_QUERY);
+    const updateMode = () => setIsMobileOrTouch(mq.matches);
+    updateMode();
+    mq.addEventListener('change', updateMode);
+    return () => mq.removeEventListener('change', updateMode);
+  }, []);
+
+  useEffect(() => {
     const container = containerRef.current;
     const bottomEl = bottomRef.current;
     const topEl = topRef.current;
     const bottomImg = bottomImgRef.current;
     const topImg = topImgRef.current;
-    if (!container || !bottomEl || !topEl || !bottomImg || !topImg) return;
+    if (!container || !bottomEl || !bottomImg) return;
 
-    gsap.set(bottomEl, {
-      scale: 1.3,
-      filter: 'brightness(140%) contrast(80%)',
-    });
+    if (isMobileOrTouch) {
+      gsap.set(bottomEl, {
+        scale: 1,
+        filter: 'brightness(100%) contrast(100%)',
+      });
+    } else {
+      gsap.set(bottomEl, {
+        scale: 1.3,
+        filter: 'brightness(140%) contrast(80%)',
+      });
+    }
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let rafId = 0;
@@ -63,7 +83,7 @@ const DoubleHoverImage = ({
       const offsetY = normalized * rect.height * Math.min(Math.abs(parallaxSpeed), 0.11);
       const transformValue = `translate3d(0, ${offsetY.toFixed(2)}px, 0)`;
 
-      topImg.style.transform = transformValue;
+      if (topImg) topImg.style.transform = transformValue;
       bottomImg.style.transform = transformValue;
     };
 
@@ -91,7 +111,7 @@ const DoubleHoverImage = ({
       enterTl.current?.kill();
       leaveTl.current?.kill();
     };
-  }, [parallaxSpeed]);
+  }, [parallaxSpeed, isMobileOrTouch]);
 
   const getPoint = (ev) => {
     const container = containerRef.current;
@@ -130,6 +150,7 @@ const DoubleHoverImage = ({
   };
 
   const handleEnter = (ev) => {
+    if (isMobileOrTouch) return;
     const container = containerRef.current;
     const bottomEl = bottomRef.current;
     const topEl = topRef.current;
@@ -190,6 +211,7 @@ const DoubleHoverImage = ({
   };
 
   const handleLeave = (ev) => {
+    if (isMobileOrTouch) return;
     const bottomEl = bottomRef.current;
     const topEl = topRef.current;
     if (!bottomEl || !topEl) return;
@@ -262,13 +284,13 @@ const DoubleHoverImage = ({
         />
       </div>
 
-      {/* Top Layer (clipped away with evenodd polygon on hover) */}
+      {/* Top Layer (clipped away with evenodd polygon on hover; hidden on mobile/touch so revealSrc/GIF plays directly) */}
       <div
         ref={topRef}
         style={
           grayscale ? { filter: 'grayscale(100%) contrast(1.06) brightness(0.95)' } : undefined
         }
-        className="absolute inset-0 z-10 overflow-hidden"
+        className={`absolute inset-0 z-10 overflow-hidden ${isMobileOrTouch ? 'hidden' : ''}`}
       >
         <img
           ref={topImgRef}

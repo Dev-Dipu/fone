@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { getSmoothScroll } from '../utils/smoothScroll';
+import ScrambleText from './ScrambleText';
 
 const ComingSoonPage = ({ onBackHome }) => {
   const containerRef = useRef(null);
@@ -48,7 +49,7 @@ const ComingSoonPage = ({ onBackHome }) => {
         src="/images/ogcolorbg.png"
         alt=""
         draggable="false"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[36%_center] sm:object-center"
       />
 
       {/* Subtle readability vignette matching reference screenshot */}
@@ -60,12 +61,12 @@ const ComingSoonPage = ({ onBackHome }) => {
       {/* Centered Message + Angled Yellow CTA */}
       <div
         ref={contentRef}
-        className="relative z-10 flex flex-col items-center text-center max-w-[460px]"
+        className="relative z-10 flex flex-col items-center text-center max-w-[280px] sm:max-w-[460px]"
       >
-        <p className="font-['inter'] text-[clamp(13px,1.15vw,17px)] font-semibold tracking-[-0.02em] leading-[1.35] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
-          We&apos;re working on bringing this page to life.
-          <br />
-          Check back soon for something worth the wait.
+        <p className="font-['inter'] text-[13px] sm:text-[clamp(13px,1.15vw,17px)] font-semibold tracking-[-0.02em] leading-[1.3] sm:leading-[1.35] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
+          <ScrambleText text="We're working on bringing this page to life." />{' '}
+          <br className="hidden sm:inline" />
+          <ScrambleText text="Check back soon for something worth the wait." />
         </p>
 
         <button
@@ -75,9 +76,9 @@ const ComingSoonPage = ({ onBackHome }) => {
             clipPath:
               'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))',
           }}
-          className="mt-4 sm:mt-5 inline-flex items-center justify-center bg-[#F5E51B] hover:bg-[#ffef38] active:scale-[0.985] text-black font-['inter'] font-extrabold italic uppercase tracking-[0.01em] text-[clamp(10px,0.9vw,12px)] px-9 sm:px-11 py-2.5 sm:py-3 cursor-pointer transition-all duration-150 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+          className="mt-4 sm:mt-5 w-[220px] sm:w-auto inline-flex items-center justify-center bg-[#F5E51B] hover:bg-[#ffef38] active:scale-[0.985] text-black font-['inter'] font-extrabold italic uppercase tracking-[0.01em] text-[11px] sm:text-[clamp(10px,0.9vw,12px)] px-6 sm:px-11 py-2.5 sm:py-3 cursor-pointer transition-all duration-150 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
         >
-          BACK TO HOME
+          <ScrambleText text="BACK TO HOME" triggerOnHover />
         </button>
       </div>
     </section>

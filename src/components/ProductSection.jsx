@@ -155,7 +155,7 @@ const ProductSection = () => {
     <section
       id="products"
       aria-label="Featured racing gear"
-      className="relative w-full min-h-dvh overflow-hidden bg-black flex items-center px-[clamp(16px,1.5vw,28px)] py-8 md:py-10 select-none"
+      className="relative w-full min-h-dvh overflow-hidden bg-black flex items-center px-5 md:px-[clamp(16px,1.5vw,28px)] pt-12 pb-8 md:py-10 select-none"
     >
       {/* WebGL Shader Backdrop with Speed-Warp Transition & Scroll Parallax */}
       <ShaderTransitionMedia
@@ -175,22 +175,22 @@ const ProductSection = () => {
         className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 sm:h-28 bg-gradient-to-b from-black via-black/45 to-transparent"
       />
 
-      <div className="relative z-20 w-full grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-8 md:gap-6">
+      <div className="relative z-20 w-full grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-5 md:gap-6">
         {/* Left Feature Callout */}
         <div
           ref={leftSpecRef}
-          className="order-2 md:order-1 text-left max-w-[300px] md:justify-self-start md:-mt-16"
+          className="order-2 md:order-1 mt-3 md:mt-0 text-left max-w-[290px] md:max-w-[300px] justify-self-start md:-mt-16"
         >
-          <h3 className="text-[clamp(11px,1.1vw,14px)] font-semibold uppercase tracking-[-0.02em] leading-tight text-white">
+          <h3 className="text-[11px] md:text-[clamp(11px,1.1vw,14px)] font-semibold uppercase tracking-[-0.02em] leading-tight text-white">
             <ScrambleText text={activeProduct.leftSpec.title} />
           </h3>
-          <p className="mt-1 text-[clamp(11px,1.05vw,13px)] font-medium tracking-[-0.015em] leading-[1.3] text-white/90">
+          <p className="mt-1 text-[11px] md:text-[clamp(11px,1.05vw,13px)] font-medium tracking-[-0.015em] leading-[1.3] text-white/90">
             <ScrambleText text={activeProduct.leftSpec.description} />
           </p>
         </div>
 
         {/* Center Featured Card + Image-Only Thumbnail Selector */}
-        <div className="order-1 md:order-2 w-[270px] md:w-[clamp(165px,min(21.5vw,38vh),310px)] mx-auto flex flex-col items-center">
+        <div className="order-1 md:order-2 w-[245px] sm:w-[270px] md:w-[clamp(165px,min(21.5vw,38vh),310px)] mx-auto flex flex-col items-center">
           {/* Main Featured Product Card */}
           <div className="w-full bg-white text-black shadow-2xl">
             <div className="w-full aspect-[272/288] overflow-hidden bg-[#ececec]">
@@ -211,19 +211,19 @@ const ProductSection = () => {
               className="px-2.5 py-2 sm:px-3.5 sm:py-3 flex flex-col gap-0.5"
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[clamp(10px,1.05vw,13px)] font-medium tracking-[-0.02em] text-neutral-900 truncate">
+                <span className="text-[12px] md:text-[clamp(10px,1.05vw,13px)] font-medium tracking-[-0.02em] text-neutral-900 truncate">
                   <ScrambleText text={activeProduct.name} />
                 </span>
-                <span className="text-[clamp(9.5px,0.98vw,12px)] font-medium tracking-[-0.02em] text-neutral-900 shrink-0">
+                <span className="text-[11px] md:text-[clamp(9.5px,0.98vw,12px)] font-medium tracking-[-0.02em] text-neutral-900 shrink-0">
                   <ScrambleText text={activeProduct.size} />
                 </span>
               </div>
 
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[clamp(9.5px,0.98vw,12px)] font-normal tracking-[-0.01em] text-neutral-500">
+                <span className="text-[11px] md:text-[clamp(9.5px,0.98vw,12px)] font-normal tracking-[-0.01em] text-neutral-500">
                   <ScrambleText text={activeProduct.material} />
                 </span>
-                <span className="text-[clamp(9.5px,0.98vw,12px)] font-normal tracking-[-0.01em] text-neutral-500">
+                <span className="text-[11px] md:text-[clamp(9.5px,0.98vw,12px)] font-normal tracking-[-0.01em] text-neutral-500">
                   <ScrambleText text={activeProduct.weight} />
                 </span>
               </div>
@@ -291,12 +291,12 @@ const ProductSection = () => {
         {/* Right Feature Callout */}
         <div
           ref={rightSpecRef}
-          className="order-3 text-left md:text-right max-w-[300px] md:justify-self-end md:-mt-16"
+          className="order-3 text-right max-w-[290px] md:max-w-[300px] justify-self-end md:-mt-16"
         >
-          <h3 className="text-[clamp(11px,1.1vw,14px)] font-semibold uppercase tracking-[-0.02em] leading-tight text-white">
+          <h3 className="text-[11px] md:text-[clamp(11px,1.1vw,14px)] font-semibold uppercase tracking-[-0.02em] leading-tight text-white">
             <ScrambleText text={activeProduct.rightSpec.title} />
           </h3>
-          <p className="mt-1 text-[clamp(11px,1.05vw,13px)] font-medium tracking-[-0.015em] leading-[1.3] text-white/90">
+          <p className="mt-1 text-[11px] md:text-[clamp(11px,1.05vw,13px)] font-medium tracking-[-0.015em] leading-[1.3] text-white/90">
             <ScrambleText text={activeProduct.rightSpec.description} />
           </p>
         </div>
