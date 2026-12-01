@@ -16,7 +16,12 @@ const INFO_LINKS = [
   'Privacy Policy',
 ];
 
-const SOCIAL_LINKS = ['IG', 'WP', 'TWITTER', 'REDDIT'];
+const SOCIAL_LINKS = [
+  { label: 'IG', href: 'https://www.instagram.com/developer_dipu_/' },
+  { label: 'WP', href: 'https://www.instagram.com/developer_dipu_/' },
+  { label: 'TWITTER', href: 'https://www.instagram.com/vivekvisualss' },
+  { label: 'REDDIT', href: 'https://www.instagram.com/vivekvisualss' },
+];
 
 const SUBSCRIBE_CLIP = {
   clipPath:
@@ -98,19 +103,49 @@ const Footer = () => {
       </div>
 
       {/* Lower Red Background Band */}
-      <div className="relative z-10 w-full h-[clamp(180px,24vw,330px)] bg-[url('/images/red-bg-footer.png')] bg-cover bg-center flex flex-col justify-end px-[clamp(16px,1.5vw,28px)] pb-[clamp(14px,2.2vh,24px)]">
-        {/* Bottom Legal & Social Row */}
-        <div className="relative z-30 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-[clamp(11px,0.95vw,13px)] font-semibold uppercase tracking-[-0.02em] leading-none text-white">
-          <p>
+      <div className="relative w-full h-[clamp(180px,24vw,330px)] bg-[url('/images/red-bg-footer.png')] bg-cover bg-center flex flex-col justify-end px-[clamp(16px,1.5vw,28px)] pb-[clamp(14px,2.2vh,24px)]">
+        {/* Bottom Legal, Credits & Social Row */}
+        <div className="relative z-30 flex flex-col md:grid md:grid-cols-3 items-start md:items-center gap-2 text-[clamp(11px,0.95vw,13px)] font-semibold uppercase tracking-[-0.02em] leading-none text-white">
+          <p className="md:justify-self-start">
             <ScrambleText text="Copyright. © 2026 SF. ALL RIGHTS RESERVED." />
           </p>
 
-          <nav aria-label="Social links" className="flex items-center gap-1.5">
+          <p className="flex flex-wrap items-center gap-1.5 md:justify-self-center">
+            <span>BUILD BY</span>
+            <span aria-hidden="true">|</span>
+            <a
+              href="https://www.instagram.com/vivekvisualss"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:opacity-75 transition-opacity"
+            >
+              <ScrambleText text="@VIVEKVISUALSS" triggerOnHover />
+            </a>
+            <span>,</span>
+            <a
+              href="https://www.instagram.com/developer_dipu_/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:opacity-75 transition-opacity"
+            >
+              <ScrambleText text="@DEV_DIPU" triggerOnHover />
+            </a>
+          </p>
+
+          <nav
+            aria-label="Social links"
+            className="flex items-center gap-1.5 md:justify-self-end"
+          >
             {SOCIAL_LINKS.map((social, idx) => (
-              <span key={social} className="inline-flex items-center gap-1.5">
+              <span key={social.label} className="inline-flex items-center gap-1.5">
                 {idx > 0 && <span className="text-white/90">/</span>}
-                <a href={`#${social.toLowerCase()}`}>
-                  <ScrambleText text={social} triggerOnHover />
+                <a
+                  href={social.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:opacity-75 transition-opacity"
+                >
+                  <ScrambleText text={social.label} triggerOnHover />
                 </a>
               </span>
             ))}
@@ -123,7 +158,7 @@ const Footer = () => {
         src="/images/driver-footer.png"
         alt="Scuderia Ferrari racing driver"
         draggable="false"
-        className="pointer-events-none select-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20 h-[clamp(250px,36vw,470px)] w-auto max-w-none object-contain"
+        className="pointer-events-none select-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20 h-[clamp(300px,44vw,580px)] w-auto max-w-none object-contain"
       />
     </footer>
   );
