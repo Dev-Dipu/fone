@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import ShaderTransitionMedia from './ShaderTransitionMedia';
+import ScrambleText from './ScrambleText';
 
 const PRODUCTS = [
   {
@@ -181,10 +182,10 @@ const ProductSection = () => {
           className="order-2 md:order-1 text-left max-w-[300px] md:justify-self-start md:-mt-16"
         >
           <h3 className="text-[clamp(11px,1.1vw,14px)] font-semibold uppercase tracking-[-0.02em] leading-tight text-white">
-            {activeProduct.leftSpec.title}
+            <ScrambleText text={activeProduct.leftSpec.title} />
           </h3>
           <p className="mt-1 text-[clamp(11px,1.05vw,13px)] font-medium tracking-[-0.015em] leading-[1.3] text-white/90">
-            {activeProduct.leftSpec.description}
+            <ScrambleText text={activeProduct.leftSpec.description} />
           </p>
         </div>
 
@@ -211,19 +212,19 @@ const ProductSection = () => {
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[clamp(10px,1.05vw,13px)] font-medium tracking-[-0.02em] text-neutral-900 truncate">
-                  {activeProduct.name}
+                  <ScrambleText text={activeProduct.name} />
                 </span>
                 <span className="text-[clamp(9.5px,0.98vw,12px)] font-medium tracking-[-0.02em] text-neutral-900 shrink-0">
-                  {activeProduct.size}
+                  <ScrambleText text={activeProduct.size} />
                 </span>
               </div>
 
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[clamp(9.5px,0.98vw,12px)] font-normal tracking-[-0.01em] text-neutral-500">
-                  {activeProduct.material}
+                  <ScrambleText text={activeProduct.material} />
                 </span>
                 <span className="text-[clamp(9.5px,0.98vw,12px)] font-normal tracking-[-0.01em] text-neutral-500">
-                  {activeProduct.weight}
+                  <ScrambleText text={activeProduct.weight} />
                 </span>
               </div>
 
@@ -293,10 +294,10 @@ const ProductSection = () => {
           className="order-3 text-left md:text-right max-w-[300px] md:justify-self-end md:-mt-16"
         >
           <h3 className="text-[clamp(11px,1.1vw,14px)] font-semibold uppercase tracking-[-0.02em] leading-tight text-white">
-            {activeProduct.rightSpec.title}
+            <ScrambleText text={activeProduct.rightSpec.title} />
           </h3>
           <p className="mt-1 text-[clamp(11px,1.05vw,13px)] font-medium tracking-[-0.015em] leading-[1.3] text-white/90">
-            {activeProduct.rightSpec.description}
+            <ScrambleText text={activeProduct.rightSpec.description} />
           </p>
         </div>
       </div>

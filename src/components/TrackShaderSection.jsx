@@ -6,6 +6,7 @@ import {
   createTrackShaderProgram,
   drawTrackSplitMask,
 } from '../shaders/trackSplitShader';
+import ScrambleText from './ScrambleText';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -428,15 +429,13 @@ const TrackShaderSection = ({
       {/* Top-Left Telemetry & Statement */}
       <div className="relative z-20 pt-[clamp(24px,7.8%,56px)] pl-[clamp(18px,3.2vw,48px)] max-w-[44%] sm:max-w-none">
         <p className="text-[clamp(12px,1.75vw,24px)] font-semibold tracking-[-0.03em] leading-[1.08] text-white">
-          Precision meets passion.
-          <br />
-          Every detail engineered for
-          <br />
-          the love of speed.
+          <ScrambleText
+            text={'Precision meets passion.\nEvery detail engineered for\nthe love of speed.'}
+          />
         </p>
 
         <p className="mt-3 sm:mt-4 text-[clamp(11px,1.55vw,20px)] font-semibold uppercase tracking-[-0.025em] leading-none text-white">
-          LAP TIME / 01
+          <ScrambleText text="LAP TIME / 01" />
         </p>
 
         <p
@@ -453,11 +452,9 @@ const TrackShaderSection = ({
         className="absolute top-[64%] sm:top-[60.5%] right-[clamp(18px,3.2vw,48px)] z-20 text-right max-w-[42%] sm:max-w-none"
       >
         <p className="text-[clamp(12px,1.75vw,24px)] font-semibold tracking-[-0.03em] leading-[1.08] text-white">
-          Driven by passion,
-          <br />
-          defined by precision.
-          <br />
-          Every second counts.
+          <ScrambleText
+            text={'Driven by passion,\ndefined by precision.\nEvery second counts.'}
+          />
         </p>
       </div>
     </section>

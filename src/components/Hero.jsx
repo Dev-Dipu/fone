@@ -1,3 +1,5 @@
+import ScrambleText from './ScrambleText';
+
 const NAV_ITEMS = ['HOME', 'PRODUCTS', 'RACING', 'ABOUT'];
 
 const Hero = () => {
@@ -28,7 +30,7 @@ const Hero = () => {
                     href={`#${item.toLowerCase()}`}
                     className="hover:opacity-70 transition-opacity"
                   >
-                    {item}
+                    <ScrambleText text={item} triggerOnHover />
                   </a>
                 </span>
               ))}
@@ -38,13 +40,13 @@ const Hero = () => {
               href="#instagram"
               className="text-[clamp(11px,1.16vw,13px)] font-semibold tracking-[-0.02em] leading-none uppercase hover:opacity-70 transition-opacity"
             >
-              IG
+              <ScrambleText text="IG" triggerOnHover />
             </a>
 
             <p className="text-[clamp(11px,1.18vw,14px)] font-semibold tracking-[-0.025em] leading-[1.22] text-white/95 max-w-full sm:max-w-none">
-              Performance Gear &amp; Racing Essentials
-              <br />
-              Built for those who live for speed.
+              <ScrambleText
+                text={'Performance Gear & Racing Essentials\nBuilt for those who live for speed.'}
+              />
             </p>
           </div>
         </div>
@@ -55,13 +57,13 @@ const Hero = () => {
             href="#shop-all-gear"
             className="text-[clamp(11px,1.16vw,13px)] font-semibold tracking-[-0.02em] leading-none uppercase hover:opacity-70 transition-opacity"
           >
-            SHOP ALL GEAR
+            <ScrambleText text="SHOP ALL GEAR" triggerOnHover />
           </a>
           <a
             href="#about"
             className="text-[clamp(11px,1.16vw,13px)] font-semibold tracking-[-0.02em] leading-none uppercase hover:opacity-70 transition-opacity"
           >
-            ABOUT
+            <ScrambleText text="ABOUT" triggerOnHover />
           </a>
         </div>
       </div>
@@ -69,10 +71,10 @@ const Hero = () => {
       {/* Bottom Center Model Title */}
       <div className="relative z-10 w-full flex flex-col items-center text-center">
         <h2 className="font-['eurolt'] font-normal not-italic uppercase tracking-[-0.06em] leading-[0.82] text-[clamp(1.75rem,min(4.8vw,7.3vh),4.75rem)]">
-          SP 26
+          <ScrambleText text="SP 26" />
         </h2>
         <p className="mt-2.5 sm:mt-3 text-[clamp(11px,1.16vw,13px)] font-semibold tracking-[-0.02em] leading-none uppercase text-white/95">
-          ENGINEERED FOR PERFORMANCE.
+          <ScrambleText text="ENGINEERED FOR PERFORMANCE." />
         </p>
       </div>
 

@@ -3,6 +3,7 @@ import Hero from './components/Hero';
 import GallerySection from './components/GallerySection';
 import ProductSection from './components/ProductSection';
 import TrackShaderSection from './components/TrackShaderSection';
+import Footer from './components/Footer';
 import CustomScrollbar from './components/CustomScrollbar';
 import { initSmoothScroll } from './utils/smoothScroll';
 
@@ -18,6 +19,7 @@ const App = () => {
       <GallerySection />
       <ProductSection />
       <TrackShaderSection />
+      <Footer />
     </main>
   );
 };
