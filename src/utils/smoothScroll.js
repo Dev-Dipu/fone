@@ -1,0 +1,92 @@
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
+
+let lenisInstance = null;
+let tickerCallback = null;
+
+const DEFAULT_OPTIONS = {
+  lerp: 0.045,
+  smoothWheel: true,
+  wheelMultiplier: 0.9,
+  syncTouch: true,
+  syncTouchLerp: 0.05,
+  anchors: true,
+};
+
+/**
+ * Initializes singleton Lenis smooth scrolling synced with GSAP ScrollTrigger.
+ * Returns a cleanup function safe for React StrictMode remounts.
+ */
+export const initSmoothScroll = (options = {}) => {
+  if (typeof window === 'undefined') return () => {};
+
+  if (lenisInstance) {
+    destroySmoothScroll();
+  }
+
+  const instance = new Lenis({
+    ...DEFAULT_OPTIONS,
+    ...options,
+  });
+
+  lenisInstance = instance;
+  instance.on('scroll', ScrollTrigger.update);
+
+  const onTick = (time) => {
+    if (lenisInstance !== instance) return;
+    instance.raf(time * 1000);
+  };
+
+  tickerCallback = onTick;
+  gsap.ticker.add(onTick);
+  gsap.ticker.lagSmoothing(0);
+
+  return () => {
+    if (lenisInstance === instance) {
+      destroySmoothScroll();
+    }
+  };
+};
+
+/**
+ * Returns the active Lenis instance, if initialized.
+ */
+export const getSmoothScroll = () => lenisInstance;
+
+/**
+ * Scrolls to a numeric Y offset, selector, or DOM element via Lenis when active.
+ */
+export const scrollToTarget = (target, options = {}) => {
+  if (typeof window === 'undefined') return;
+
+  if (lenisInstance) {
+    lenisInstance.scrollTo(target, options);
+    return;
+  }
+
+  if (typeof target === 'number') {
+    window.scrollTo({
+      top: target,
+      behavior: options.immediate ? 'instant' : 'smooth',
+    });
+  }
+};
+
+/**
+ * Stops the GSAP ticker callback and destroys the active Lenis instance.
+ */
+export const destroySmoothScroll = () => {
+  if (tickerCallback) {
+    gsap.ticker.remove(tickerCallback);
+    tickerCallback = null;
+  }
+
+  if (lenisInstance) {
+    lenisInstance.destroy();
+    lenisInstance = null;
+  }
+};
