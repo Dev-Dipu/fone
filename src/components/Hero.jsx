@@ -36,7 +36,7 @@ const Hero = () => {
               ))}
             </nav>
 
-            <div className="flex items-center gap-1 text-[clamp(11px,1.16vw,13px)] font-semibold tracking-[-0.02em] leading-none uppercase">
+            <div className="flex items-center text-[clamp(11px,1.16vw,13px)] font-semibold tracking-[-0.02em] leading-none uppercase">
               <a
                 href="https://www.instagram.com/vivekvisualss"
                 target="_blank"
@@ -45,7 +45,7 @@ const Hero = () => {
               >
                 <ScrambleText text="IG" triggerOnHover />
               </a>
-              <span>,</span>
+              <span className="mr-1.5">,</span>
               <a
                 href="https://www.instagram.com/developer_dipu_/"
                 target="_blank"
