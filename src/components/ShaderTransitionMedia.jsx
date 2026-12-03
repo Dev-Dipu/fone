@@ -1,9 +1,15 @@
 import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
+import { gsap, ScrollTrigger } from '../animations/gsap';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { createProductTransitionProgram } from '../shaders/productTransitionShader';
 import {
-  createImageTexture,
-  createProductTransitionProgram,
-} from '../shaders/productTransitionShader';
+  createQuadBuffer,
+  createTexture2D,
+  createWebGLContext,
+  drawFullscreenQuad,
+  syncCanvasResolution,
+} from '../shaders/webglUtils';
+import { clamp } from '../utils/math';
 
 const ShaderTransitionMedia = ({
   src,
@@ -17,6 +23,7 @@ const ShaderTransitionMedia = ({
 }) => {
   const wrapperRef = useRef(null);
   const canvasRef = useRef(null);
+  const reducedMotion = usePrefersReducedMotion();
 
   const initialSrcsRef = useRef([src, ...preloadSrcs]);
   const glStateRef = useRef({
@@ -31,9 +38,9 @@ const ShaderTransitionMedia = ({
     progress: 1,
     parallaxY: 0,
     isVisible: true,
+    hasPreloaded: false,
     disposed: false,
     tween: null,
-    rafId: 0,
     drawFrame: null,
     ensureTexture: null,
   });
@@ -42,6 +49,7 @@ const ShaderTransitionMedia = ({
     parallaxSpeed,
     displacementStrength,
     chromaticStrength,
+    reducedMotion,
   });
 
   useEffect(() => {
@@ -49,33 +57,28 @@ const ShaderTransitionMedia = ({
       parallaxSpeed,
       displacementStrength,
       chromaticStrength,
+      reducedMotion,
     };
+    if (reducedMotion) {
+      glStateRef.current.parallaxY = 0;
+    }
     glStateRef.current.drawFrame?.(performance.now());
-  }, [parallaxSpeed, displacementStrength, chromaticStrength]);
+  }, [parallaxSpeed, displacementStrength, chromaticStrength, reducedMotion]);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
     const canvas = canvasRef.current;
     const state = glStateRef.current;
-    if (!wrapper || !canvas) return;
+    if (!wrapper || !canvas) return undefined;
 
     state.disposed = false;
-    const gl =
-      canvas.getContext('webgl2', { antialias: true, alpha: false }) ||
-      canvas.getContext('webgl', { antialias: true, alpha: false });
-    if (!gl) return;
+    const gl = createWebGLContext(canvas, { antialias: true, alpha: false });
+    if (!gl) return undefined;
 
     const program = createProductTransitionProgram(gl);
-    if (!program) return;
+    if (!program) return undefined;
 
-    const quadBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW
-    );
-
+    const quadBuffer = createQuadBuffer(gl);
     const aPositionLoc = gl.getAttribLocation(program, 'aPosition');
     const uniforms = {
       uTexFrom: gl.getUniformLocation(program, 'uTexFrom'),
@@ -106,9 +109,6 @@ const ShaderTransitionMedia = ({
       const overscan = 1 + Math.min(Math.abs(speed), 0.1) * 2.2;
 
       gl.useProgram(program);
-      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
-      gl.enableVertexAttribArray(aPositionLoc);
-      gl.vertexAttribPointer(aPositionLoc, 2, gl.FLOAT, false, 0, 0);
 
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, activeFrom.texture);
@@ -129,7 +129,7 @@ const ShaderTransitionMedia = ({
       gl.uniform1f(uniforms.uChromaticStrength, chroma);
       gl.uniform1f(uniforms.uTime, timeMs * 0.001);
 
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      drawFullscreenQuad(gl, quadBuffer, aPositionLoc);
     };
 
     const ensureTexture = (url) => {
@@ -142,55 +142,14 @@ const ShaderTransitionMedia = ({
         if (state.disposed) return;
         entry.width = img.naturalWidth || 1280;
         entry.height = img.naturalHeight || 720;
-        entry.texture = createImageTexture(gl, img);
+        entry.texture = createTexture2D(gl, img);
         entry.ready = true;
         drawFrame(performance.now());
       };
       img.src = url;
     };
 
-    const syncSize = () => {
-      const rect = wrapper.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const nextW = Math.max(1, Math.round(rect.width * dpr));
-      const nextH = Math.max(1, Math.round(rect.height * dpr));
-
-      if (canvas.width !== nextW || canvas.height !== nextH) {
-        canvas.width = nextW;
-        canvas.height = nextH;
-        gl.viewport(0, 0, nextW, nextH);
-      }
-    };
-
-    const updateParallax = () => {
-      const speed = configRef.current.parallaxSpeed;
-      if (!speed || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        state.parallaxY = 0;
-        return;
-      }
-
-      const rect = wrapper.getBoundingClientRect();
-      const vh = window.innerHeight || 1;
-      const total = (vh + rect.height) * 0.5;
-      if (total <= 0) return;
-
-      const normalized = Math.min(
-        Math.max((rect.top + rect.height * 0.5 - vh * 0.5) / total, -1),
-        1
-      );
-      state.parallaxY = normalized * Math.min(Math.abs(speed), 0.1);
-    };
-
-    const scheduleDraw = () => {
-      if (state.disposed || state.rafId) return;
-      state.rafId = window.requestAnimationFrame((timeMs) => {
-        state.rafId = 0;
-        if (state.isVisible) {
-          updateParallax();
-          drawFrame(timeMs);
-        }
-      });
-    };
+    const syncSize = () => syncCanvasResolution(canvas, wrapper, gl);
 
     state.gl = gl;
     state.program = program;
@@ -200,40 +159,70 @@ const ShaderTransitionMedia = ({
     state.drawFrame = drawFrame;
     state.ensureTexture = ensureTexture;
 
-    initialSrcsRef.current.forEach(ensureTexture);
     syncSize();
-    updateParallax();
-    drawFrame(performance.now());
 
     const resizeObserver = new ResizeObserver(() => {
       syncSize();
-      updateParallax();
       if (state.isVisible) drawFrame(performance.now());
     });
     resizeObserver.observe(wrapper);
 
-    const intersectionObserver = new IntersectionObserver(
+    // Defer preloading all product variants until the section nears the viewport
+    const preloadObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting && !state.hasPreloaded) {
+          state.hasPreloaded = true;
+          initialSrcsRef.current.forEach(ensureTexture);
+          preloadObserver.disconnect();
+        }
+      },
+      { rootMargin: '600px 0px' }
+    );
+    preloadObserver.observe(wrapper);
+
+    const visibilityObserver = new IntersectionObserver(
       ([entry]) => {
         state.isVisible = entry ? entry.isIntersecting : true;
         if (state.isVisible) {
-          scheduleDraw();
+          ensureTexture(state.toSrc);
+          drawFrame(performance.now());
         }
       },
       { threshold: 0.01 }
     );
-    intersectionObserver.observe(wrapper);
+    visibilityObserver.observe(wrapper);
 
-    window.addEventListener('scroll', scheduleDraw, { passive: true });
+    // Only register ScrollTrigger parallax when parallaxSpeed is non-zero
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      if (!configRef.current.parallaxSpeed) return;
+
+      ScrollTrigger.create({
+        trigger: wrapper,
+        start: 'top bottom',
+        end: 'bottom top',
+        scrub: true,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => {
+          const maxShift = Math.min(Math.abs(configRef.current.parallaxSpeed), 0.1);
+          const normalized = clamp(1 - self.progress * 2, -1, 1);
+          state.parallaxY = normalized * maxShift;
+          if (state.isVisible) {
+            drawFrame(performance.now());
+          }
+        },
+      });
+    });
 
     const texturesRef = state.textures;
 
     return () => {
       state.disposed = true;
       state.tween?.kill();
-      if (state.rafId) window.cancelAnimationFrame(state.rafId);
+      mm.revert();
       resizeObserver.disconnect();
-      intersectionObserver.disconnect();
-      window.removeEventListener('scroll', scheduleDraw);
+      preloadObserver.disconnect();
+      visibilityObserver.disconnect();
       for (const entry of texturesRef.values()) {
         if (entry.texture) gl.deleteTexture(entry.texture);
       }
@@ -255,6 +244,14 @@ const ShaderTransitionMedia = ({
     state.fromSrc = state.toSrc;
     state.toSrc = src;
     state.direction = direction >= 0 ? 1 : -1;
+
+    if (configRef.current.reducedMotion) {
+      state.fromSrc = src;
+      state.progress = 1;
+      state.drawFrame?.(performance.now());
+      return;
+    }
+
     state.progress = 0;
     state.drawFrame?.(performance.now());
 

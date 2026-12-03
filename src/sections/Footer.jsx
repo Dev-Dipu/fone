@@ -1,55 +1,41 @@
-import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import ScrambleText from './ScrambleText';
-import FooterBgShader from './FooterBgShader';
-
-gsap.registerPlugin(ScrollTrigger);
-
-const EXPLORE_LINKS = [
-  'Shop All',
-  'Helmets',
-  'Racing Apparel',
-  'Gloves',
-  'Accessories',
-];
-
-const INFO_LINKS = [
-  'About Us',
-  'Contact',
-  'Shipping & Returns',
-  'FAQs',
-  'Privacy Policy',
-];
-
-const SOCIAL_LINKS = [
-  { label: 'IG', href: 'https://www.instagram.com/developer_dipu_/' },
-  { label: 'WP', href: 'https://www.instagram.com/developer_dipu_/' },
-  { label: 'TWITTER', href: 'https://www.instagram.com/vivekvisualss' },
-  { label: 'REDDIT', href: 'https://www.instagram.com/vivekvisualss' },
-];
+import { useEffect, useRef, useState } from 'react';
+import { gsap, ScrollTrigger } from '../animations/gsap';
+import FooterBgShader from '../components/FooterBgShader';
+import ScrambleText from '../components/ScrambleText';
+import {
+  CREATOR_CREDITS,
+  FOOTER_EXPLORE_LINKS,
+  FOOTER_INFO_LINKS,
+  FOOTER_SOCIAL_LINKS,
+} from '../data/navigation';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { clamp01, easeOutCubic } from '../utils/math';
 
 const SUBSCRIBE_CLIP = {
   clipPath:
     'polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px))',
 };
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const easeOutCubic = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Footer = () => {
   const footerRef = useRef(null);
   const wordmarkRef = useRef(null);
   const driverRef = useRef(null);
   const bgParallaxRef = useRef(0);
+  const statusTimerRef = useRef(0);
+
+  const [email, setEmail] = useState('');
+  const [subscribeStatus, setSubscribeStatus] = useState('idle'); // 'idle' | 'subscribed' | 'invalid'
+
+  const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     const footer = footerRef.current;
     const wordmark = wordmarkRef.current;
     const driver = driverRef.current;
-    if (!footer || !wordmark || !driver) return;
+    if (!footer || !wordmark || !driver) return undefined;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const state = {
       targetProgress: reducedMotion ? 1 : 0,
       smoothedProgress: reducedMotion ? 1 : 0,
@@ -58,15 +44,15 @@ const Footer = () => {
     };
 
     const applyTransforms = (p) => {
-      const wordmarkEase = easeOutCubic(p);
-      const wordmarkY = (1 - wordmarkEase) * 90;
+      const eased = easeOutCubic(p);
+      const wordmarkY = (1 - eased) * 90;
       const wordmarkOpacity = 0.08 + 0.92 * clamp01(p / 0.75);
 
       wordmark.style.transform = `translate3d(0, ${wordmarkY.toFixed(2)}px, 0)`;
       wordmark.style.opacity = `${wordmarkOpacity.toFixed(3)}`;
 
-      // Foreground driver settles exactly at bottom-0 (0px) once footer reaches full scroll
-      const driverY = (1 - easeOutCubic(p)) * 46;
+      // Foreground driver settles strictly at bottom-0 (0px) once footer reaches full scroll
+      const driverY = (1 - eased) * 46;
       driver.style.transform = `translate3d(0, ${driverY.toFixed(2)}px, 0)`;
 
       // Background shader depth parallax settles cleanly at 0
@@ -97,41 +83,73 @@ const Footer = () => {
 
     applyTransforms(state.smoothedProgress);
 
-    const updateProgressFromRect = () => {
-      if (reducedMotion || state.disposed) return;
-      const vh = window.innerHeight || 1;
-      const rect = footer.getBoundingClientRect();
-      const startTop = vh * 0.96;
-      const totalTravel = Math.max(1, startTop - (vh - rect.height));
-      const raw = clamp01((startTop - rect.top) / totalTravel);
-      const atBottom = rect.bottom <= vh + 1.5;
-      state.targetProgress = atBottom ? 1 : raw;
-      scheduleLerp();
-    };
+    const mm = gsap.matchMedia();
 
-    const gsapCtx = gsap.context(() => {
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
       ScrollTrigger.create({
         trigger: footer,
         start: 'top 96%',
         end: 'bottom bottom',
         invalidateOnRefresh: true,
-        onUpdate: updateProgressFromRect,
-        onRefresh: updateProgressFromRect,
+        onUpdate: (self) => {
+          state.targetProgress = clamp01(self.progress);
+          scheduleLerp();
+        },
+        onRefresh: (self) => {
+          state.targetProgress = clamp01(self.progress);
+          scheduleLerp();
+        },
       });
-    }, footerRef);
+    });
 
-    window.addEventListener('scroll', updateProgressFromRect, { passive: true });
-    window.addEventListener('resize', updateProgressFromRect, { passive: true });
-    updateProgressFromRect();
+    mm.add('(prefers-reduced-motion: reduce)', () => {
+      state.targetProgress = 1;
+      state.smoothedProgress = 1;
+      applyTransforms(1);
+    });
 
     return () => {
       state.disposed = true;
-      window.removeEventListener('scroll', updateProgressFromRect);
-      window.removeEventListener('resize', updateProgressFromRect);
-      gsapCtx.revert();
+      mm.revert();
       if (state.rafId) window.cancelAnimationFrame(state.rafId);
     };
-  }, []);
+  }, [reducedMotion]);
+
+  useEffect(
+    () => () => {
+      if (statusTimerRef.current) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    },
+    []
+  );
+
+  const handleSubscribe = (e) => {
+    e.preventDefault();
+    if (statusTimerRef.current) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+
+    const trimmed = email.trim();
+    if (!EMAIL_PATTERN.test(trimmed)) {
+      setSubscribeStatus('invalid');
+    } else {
+      setSubscribeStatus('subscribed');
+      setEmail('');
+    }
+
+    statusTimerRef.current = window.setTimeout(() => {
+      setSubscribeStatus('idle');
+      statusTimerRef.current = 0;
+    }, 2000);
+  };
+
+  const buttonLabel =
+    subscribeStatus === 'subscribed'
+      ? 'SUBSCRIBED'
+      : subscribeStatus === 'invalid'
+        ? 'INVALID EMAIL'
+        : 'SUBSCRIBE';
 
   return (
     <footer
@@ -153,21 +171,29 @@ const Footer = () => {
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+          <form
+            onSubmit={handleSubscribe}
+            noValidate
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto"
+          >
             <input
               type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               aria-label="Email address"
+              aria-invalid={subscribeStatus === 'invalid'}
               placeholder="Enter your email address"
-              className="h-[42px] w-full sm:w-[clamp(250px,22vw,340px)] bg-transparent border border-white/25 rounded-[3px] px-4 text-[12px] lg:text-[clamp(12px,0.95vw,13px)] text-white placeholder:text-white/40 outline-none"
+              className="h-[42px] w-full sm:w-[clamp(250px,22vw,340px)] bg-transparent border border-white/25 focus:border-white/70 rounded-[3px] px-4 text-[12px] lg:text-[clamp(12px,0.95vw,13px)] text-white placeholder:text-white/40 transition-colors"
             />
             <button
-              type="button"
+              type="submit"
               style={SUBSCRIBE_CLIP}
-              className="h-[42px] px-7 sm:px-8 shrink-0 bg-[#F5E51B] text-black text-[12px] lg:text-[clamp(11px,0.95vw,13px)] font-semibold italic uppercase tracking-[0.02em]"
+              aria-live="polite"
+              className="h-[42px] px-7 sm:px-8 shrink-0 bg-[#F5E51B] hover:bg-[#ffef38] active:scale-[0.99] transition-all text-black text-[12px] lg:text-[clamp(11px,0.95vw,13px)] font-semibold italic uppercase tracking-[0.02em] cursor-pointer"
             >
-              SUBSCRIBE
+              {buttonLabel}
             </button>
-          </div>
+          </form>
         </div>
 
         {/* Middle Row (Desktop) / First Row (Mobile): Explore & Information Links */}
@@ -177,9 +203,12 @@ const Footer = () => {
               <ScrambleText text="EXPLORE" />
             </h3>
             <ul className="flex flex-col gap-0.5 lg:gap-0 text-[12px] lg:text-[clamp(12px,1vw,13.5px)] font-medium tracking-[-0.015em] leading-[1.2] lg:leading-[1.15] text-[#767676]">
-              {EXPLORE_LINKS.map((item) => (
+              {FOOTER_EXPLORE_LINKS.map((item) => (
                 <li key={item}>
-                  <a href={`#${item.toLowerCase().replace(/\s+/g, '-')}`}>
+                  <a
+                    href={`#${item.toLowerCase().replace(/\s+/g, '-')}`}
+                    className="hover:text-white transition-colors rounded-xs"
+                  >
                     <ScrambleText text={item} triggerOnHover />
                   </a>
                 </li>
@@ -192,9 +221,12 @@ const Footer = () => {
               <ScrambleText text="INFORMATION" />
             </h3>
             <ul className="flex flex-col items-start lg:items-end gap-0.5 lg:gap-0 text-[12px] lg:text-[clamp(12px,1vw,13.5px)] font-medium tracking-[-0.015em] leading-[1.2] lg:leading-[1.15] text-[#767676]">
-              {INFO_LINKS.map((item) => (
+              {FOOTER_INFO_LINKS.map((item) => (
                 <li key={item}>
-                  <a href={`#${item.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
+                  <a
+                    href={`#${item.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                    className="hover:text-white transition-colors rounded-xs"
+                  >
                     <ScrambleText text={item} triggerOnHover />
                   </a>
                 </li>
@@ -207,7 +239,7 @@ const Footer = () => {
         <div className="order-3 mt-16 sm:mt-[clamp(24px,4vh,44px)] pb-0 sm:pb-[clamp(6px,1vh,12px)] -mx-5 w-[calc(100%+2.5rem)] sm:mx-0 sm:w-full flex justify-center overflow-hidden">
           <p
             ref={wordmarkRef}
-            className="font-['eurolt'] italic font-bold uppercase tracking-[-0.08em] leading-[0.82] text-white text-center whitespace-nowrap text-[clamp(4.6rem,24vw,7.5rem)] sm:text-[clamp(2.4rem,10.8vw,11.5rem)] will-change-transform"
+            className="font-['eurolt'] italic font-bold uppercase tracking-[-0.08em] leading-[0.82] text-white text-center whitespace-nowrap text-[clamp(4.6rem,24vw,7.5rem)] sm:text-[clamp(2.4rem,10.8vw,11.5rem)]"
           >
             SPEED FORMULA
           </p>
@@ -227,37 +259,33 @@ const Footer = () => {
           <p className="order-3 md:order-2 flex flex-wrap justify-center items-center gap-1.5 md:justify-self-center">
             <span>BUILD BY</span>
             <span aria-hidden="true">|</span>
-            <a
-              href="https://www.instagram.com/vivekvisualss"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:opacity-75 transition-opacity"
-            >
-              <ScrambleText text="@VIVEKVISUALSS" triggerOnHover />
-            </a>
-            <span>,</span>
-            <a
-              href="https://www.instagram.com/developer_dipu_/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:opacity-75 transition-opacity"
-            >
-              <ScrambleText text="@DEVELOPER_DIPU_" triggerOnHover />
-            </a>
+            {CREATOR_CREDITS.map((credit, idx) => (
+              <span key={credit.label} className="inline-flex items-center gap-1.5">
+                {idx > 0 && <span>,</span>}
+                <a
+                  href={credit.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:opacity-75 transition-opacity rounded-xs"
+                >
+                  <ScrambleText text={credit.label} triggerOnHover />
+                </a>
+              </span>
+            ))}
           </p>
 
           <nav
             aria-label="Social links"
             className="order-1 md:order-3 flex items-center gap-1.5 md:justify-self-end"
           >
-            {SOCIAL_LINKS.map((social, idx) => (
+            {FOOTER_SOCIAL_LINKS.map((social, idx) => (
               <span key={social.label} className="inline-flex items-center gap-1.5">
-                {idx > 0 && <span className="text-white/90">/</span>}
+                {idx > 0 && <span aria-hidden="true" className="text-white/90">/</span>}
                 <a
                   href={social.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:opacity-75 transition-opacity"
+                  className="hover:opacity-75 transition-opacity rounded-xs"
                 >
                   <ScrambleText text={social.label} triggerOnHover />
                 </a>
@@ -270,10 +298,14 @@ const Footer = () => {
       {/* Centered Driver Foreground Image (parallax settles strictly at bottom-0) */}
       <img
         ref={driverRef}
-        src="/images/driver-footer.png"
-        alt="Scuderia Ferrari racing driver"
+        src="/images/driver-footer.webp"
+        alt="Racing driver in red racing suit and helmet"
+        width={444}
+        height={592}
+        loading="lazy"
+        decoding="async"
         draggable="false"
-        className="pointer-events-none select-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20 h-[370px] sm:h-[clamp(300px,44vw,580px)] w-auto max-w-none object-contain will-change-transform"
+        className="pointer-events-none select-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20 h-[370px] sm:h-[clamp(300px,44vw,580px)] w-auto max-w-none object-contain"
       />
     </footer>
   );

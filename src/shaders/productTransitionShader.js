@@ -1,14 +1,11 @@
-export const PRODUCT_VERTEX_SHADER = `
-  attribute vec2 aPosition;
-  varying vec2 vUv;
+import {
+  FULLSCREEN_QUAD_VERTEX_SHADER,
+  GLSL_COVER_UV,
+  GLSL_NOISE_BASE,
+  createShaderProgram,
+} from './webglUtils';
 
-  void main() {
-    vUv = aPosition * 0.5 + 0.5;
-    gl_Position = vec4(aPosition, 0.0, 1.0);
-  }
-`;
-
-export const PRODUCT_FRAGMENT_SHADER = `
+const PRODUCT_FRAGMENT_SHADER = `
   precision highp float;
 
   varying vec2 vUv;
@@ -26,20 +23,7 @@ export const PRODUCT_FRAGMENT_SHADER = `
   uniform float uChromaticStrength;
   uniform float uTime;
 
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
+  ${GLSL_NOISE_BASE}
 
   float fbm(vec2 p) {
     float v = 0.0;
@@ -52,21 +36,7 @@ export const PRODUCT_FRAGMENT_SHADER = `
     return v;
   }
 
-  vec2 getCoverUv(vec2 uv, vec2 res, vec2 imgRes, float zoom, float offsetY) {
-    float screenRatio = res.x / max(res.y, 1.0);
-    float imgRatio = imgRes.x / max(imgRes.y, 1.0);
-    vec2 scale = vec2(1.0);
-
-    if (screenRatio > imgRatio) {
-      scale.y = imgRatio / screenRatio;
-    } else {
-      scale.x = screenRatio / imgRatio;
-    }
-
-    vec2 centered = (uv - 0.5) * scale / max(zoom, 1.0) + 0.5;
-    centered.y += offsetY;
-    return clamp(centered, 0.0, 1.0);
-  }
+  ${GLSL_COVER_UV}
 
   vec4 sampleChromatic(sampler2D tex, vec2 uv, vec2 res, vec2 imgRes, float zoom, float offsetY, float chromaShift) {
     vec2 baseUv = getCoverUv(uv, res, imgRes, zoom, offsetY);
@@ -123,50 +93,5 @@ export const PRODUCT_FRAGMENT_SHADER = `
   }
 `;
 
-const compileShader = (gl, type, source) => {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.error('Product shader compile error:', gl.getShaderInfoLog(shader));
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-};
-
-export const createProductTransitionProgram = (gl) => {
-  const vert = compileShader(gl, gl.VERTEX_SHADER, PRODUCT_VERTEX_SHADER);
-  const frag = compileShader(gl, gl.FRAGMENT_SHADER, PRODUCT_FRAGMENT_SHADER);
-  if (!vert || !frag) return null;
-
-  const program = gl.createProgram();
-  if (!program) return null;
-
-  gl.attachShader(program, vert);
-  gl.attachShader(program, frag);
-  gl.linkProgram(program);
-
-  gl.deleteShader(vert);
-  gl.deleteShader(frag);
-
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.error('Product shader link error:', gl.getProgramInfoLog(program));
-    gl.deleteProgram(program);
-    return null;
-  }
-
-  return program;
-};
-
-export const createImageTexture = (gl, image) => {
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-  return texture;
-};
+export const createProductTransitionProgram = (gl) =>
+  createShaderProgram(gl, FULLSCREEN_QUAD_VERTEX_SHADER, PRODUCT_FRAGMENT_SHADER, 'Product');

@@ -1,93 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import ShaderTransitionMedia from './ShaderTransitionMedia';
-import ScrambleText from './ScrambleText';
-
-const PRODUCTS = [
-  {
-    id: 'apex-helmet',
-    name: 'SF Apex Pro Helmet',
-    size: 'Size M',
-    material: 'Carbon Fiber',
-    weight: '1,200g',
-    price: 12000,
-    image: '/images/pzero.png',
-    bgImage: '/images/pricesectionbg.png',
-    leftSpec: {
-      title: 'CARBON FIBRE SHELL',
-      description:
-        'Lightweight construction with a high-strength outer shell for enhanced impact protection.',
-    },
-    rightSpec: {
-      title: 'AERODYNAMIC DESIGN',
-      description:
-        'Optimized airflow, streamlined profile and precision-engineered ventilation.',
-    },
-  },
-  {
-    id: 'apex-gloves',
-    name: 'SF Apex Race Gloves',
-    size: 'Size M',
-    material: 'Aramid Grip',
-    weight: '180g',
-    price: 1200,
-    image: '/images/pone.webp',
-    bgImage: '/images/pricesectionbg_gloves.webp',
-    leftSpec: {
-      title: 'EXTERNAL SEAM STITCH',
-      description:
-        'Zero-pressure outer stitch construction engineered for uninterrupted steering wheel feedback.',
-    },
-    rightSpec: {
-      title: 'SILICONE GRIP PALM',
-      description:
-        'High-friction palm mapping calibrated for wet and dry Grand Prix cockpit control.',
-    },
-  },
-  {
-    id: 'mono-helmet',
-    name: 'SF Mono Carbon Helmet',
-    size: 'Size M',
-    material: 'Carbon Fiber',
-    weight: '1,180g',
-    price: 13500,
-    image: '/images/ptwo.webp',
-    bgImage: '/images/pricesectionbg_mono.webp',
-    leftSpec: {
-      title: 'AUTOCLAVE CARBON WEAVE',
-      description:
-        'Ultra-rigid monochrome carbon shell delivering maximum energy absorption at minimum mass.',
-    },
-    rightSpec: {
-      title: 'OPTICAL VISOR LOCK',
-      description:
-        'Anti-fog panoramic shield with tear-off posts and high-speed central locking latch.',
-    },
-  },
-  {
-    id: 'pro-suit',
-    name: 'SF Pro Race Suit',
-    size: 'Size M',
-    material: 'Nomex Aramid',
-    weight: '1,450g',
-    price: 8500,
-    image: '/images/pthree.webp',
-    bgImage: '/images/pricesectionbg_suit.webp',
-    leftSpec: {
-      title: 'FIREPROOF ARAMID WEAVE',
-      description:
-        'FIA-homologated multi-layer protection engineered for extreme cockpit thermal resistance.',
-    },
-    rightSpec: {
-      title: 'ERGONOMIC RACE FIT',
-      description:
-        'Pre-curved sleeves and breathable stretch panels built for unrestricted steering agility.',
-    },
-  },
-];
-
-const PRODUCT_IMAGES = PRODUCTS.map((p) => p.image);
-const BG_IMAGES = PRODUCTS.map((p) => p.bgImage);
+import { gsap } from '../animations/gsap';
+import ScrambleText from '../components/ScrambleText';
+import ShaderTransitionMedia from '../components/ShaderTransitionMedia';
+import { SECTION_IDS } from '../data/navigation';
+import { PRODUCT_BG_IMAGES, PRODUCT_IMAGES, PRODUCTS } from '../data/products';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 const CHAMFER_LARGE = {
   clipPath:
@@ -100,11 +17,14 @@ const ProductSection = () => {
   const [quantity, setQuantity] = useState(1);
   const [addedId, setAddedId] = useState(null);
 
+  const sectionRef = useRef(null);
   const leftSpecRef = useRef(null);
   const rightSpecRef = useRef(null);
   const cardMetaRef = useRef(null);
   const hasMountedRef = useRef(false);
+  const cartTimerRef = useRef(0);
 
+  const reducedMotion = usePrefersReducedMotion();
   const activeProduct = PRODUCTS[selectedIndex];
   const secondaryProducts = PRODUCTS.map((item, idx) => ({ item, idx })).filter(
     ({ idx }) => idx !== selectedIndex
@@ -113,27 +33,40 @@ const ProductSection = () => {
   useEffect(() => {
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
-      return;
+      return undefined;
     }
 
+    if (reducedMotion) return undefined;
+
     const targets = [leftSpecRef.current, rightSpecRef.current, cardMetaRef.current].filter(Boolean);
-    if (!targets.length) return;
+    if (!targets.length) return undefined;
 
-    const tween = gsap.fromTo(
-      targets,
-      { opacity: 0.2, y: 8 },
-      {
-        opacity: 1,
-        y: 0,
-        duration: 0.5,
-        stagger: 0.03,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        targets,
+        { opacity: 0.2, y: 8 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.5,
+          stagger: 0.03,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        }
+      );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, [selectedIndex, reducedMotion]);
+
+  useEffect(
+    () => () => {
+      if (cartTimerRef.current) {
+        window.clearTimeout(cartTimerRef.current);
       }
-    );
-
-    return () => tween.kill();
-  }, [selectedIndex]);
+    },
+    []
+  );
 
   const handleSelectProduct = (idx, thumbPos) => {
     if (idx === selectedIndex) return;
@@ -145,22 +78,27 @@ const ProductSection = () => {
   };
 
   const handleAddToCart = (id) => {
+    if (cartTimerRef.current) {
+      window.clearTimeout(cartTimerRef.current);
+    }
     setAddedId(id);
-    window.setTimeout(() => {
+    cartTimerRef.current = window.setTimeout(() => {
       setAddedId((prev) => (prev === id ? null : prev));
+      cartTimerRef.current = 0;
     }, 1500);
   };
 
   return (
     <section
-      id="products"
+      id={SECTION_IDS.PRODUCTS}
+      ref={sectionRef}
       aria-label="Featured racing gear"
       className="relative w-full min-h-dvh overflow-hidden bg-black flex items-center px-5 md:px-[clamp(16px,1.5vw,28px)] pt-14 pb-6 md:py-10 select-none"
     >
       {/* WebGL Shader Backdrop with Speed-Warp Transition & Scroll Parallax */}
       <ShaderTransitionMedia
         src={activeProduct.bgImage}
-        preloadSrcs={BG_IMAGES}
+        preloadSrcs={PRODUCT_BG_IMAGES}
         direction={direction}
         parallaxSpeed={0.08}
         displacementStrength={0.14}
@@ -239,12 +177,16 @@ const ProductSection = () => {
                   <button
                     type="button"
                     aria-label="Decrease quantity"
+                    disabled={quantity <= 1}
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="px-1 hover:text-black cursor-pointer transition-colors"
+                    className="px-1 hover:text-black disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                   >
                     &minus;
                   </button>
-                  <span className="tabular-nums min-w-[1ch] text-center text-neutral-900">
+                  <span
+                    aria-live="polite"
+                    className="tabular-nums min-w-[1ch] text-center text-neutral-900"
+                  >
                     {quantity}
                   </span>
                   <button
@@ -269,6 +211,7 @@ const ProductSection = () => {
             type="button"
             onClick={() => handleAddToCart(activeProduct.id)}
             style={CHAMFER_LARGE}
+            aria-live="polite"
             className="w-full mt-2 bg-[#FFE250] hover:bg-[#ffea75] active:scale-[0.99] transition-all text-black italic font-semibold uppercase tracking-[-0.02em] text-[11px] sm:text-[12px] py-2 sm:py-2.5 cursor-pointer"
           >
             {addedId === activeProduct.id ? 'ADDED TO CART' : 'ADD TO CART'}
@@ -286,7 +229,11 @@ const ProductSection = () => {
               >
                 <img
                   src={item.image}
-                  alt={item.name}
+                  alt=""
+                  width={272}
+                  height={288}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover block transition-transform duration-500 ease-out group-hover:scale-105"
                 />
               </button>
@@ -307,11 +254,12 @@ const ProductSection = () => {
           </p>
         </div>
       </div>
+
       {/* Bottom Transition Gradient */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 sm:h-36 bg-gradient-to-t from-black via-black/75 to-transparent"
-          />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 sm:h-36 bg-gradient-to-t from-black via-black/75 to-transparent"
+      />
     </section>
   );
 };

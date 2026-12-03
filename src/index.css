@@ -7,15 +7,26 @@
     box-sizing: border-box;
   }
 
+  html {
+    background-color: #000;
+    color: #fff;
+  }
+
   html,
   body {
     scrollbar-width: none;
     -ms-overflow-style: none;
+    overflow-x: clip;
   }
 
   html::-webkit-scrollbar,
   body::-webkit-scrollbar {
     display: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.85);
+    outline-offset: 2px;
   }
 }
 
@@ -24,7 +35,7 @@
   src: url('/fonts/intervar.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
-  font-display: block;
+  font-display: swap;
 }
 
 @font-face {
@@ -32,5 +43,13 @@
   src: url('/fonts/eurolt.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal italic;
-  font-display: block;
+  font-display: swap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
 }

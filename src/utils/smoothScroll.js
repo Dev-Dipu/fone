@@ -1,13 +1,12 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-gsap.registerPlugin(ScrollTrigger);
+import { gsap, ScrollTrigger, prefersReducedMotion } from '../animations/gsap';
 
 let lenisInstance = null;
 let tickerCallback = null;
 let loadHandler = null;
+let savedHtmlOverflow = null;
+const activeLocks = new Set();
 
 const DEFAULT_OPTIONS = {
   lerp: 0.045,
@@ -16,6 +15,42 @@ const DEFAULT_OPTIONS = {
   syncTouch: true,
   syncTouchLerp: 0.05,
   anchors: true,
+};
+
+const applyLockState = () => {
+  if (typeof document === 'undefined') return;
+  const locked = activeLocks.size > 0;
+
+  if (locked) {
+    if (savedHtmlOverflow === null) {
+      savedHtmlOverflow = document.documentElement.style.overflow;
+    }
+    document.documentElement.style.overflow = 'hidden';
+    lenisInstance?.stop();
+  } else {
+    if (savedHtmlOverflow !== null) {
+      document.documentElement.style.overflow = savedHtmlOverflow;
+      savedHtmlOverflow = null;
+    }
+    lenisInstance?.start();
+  }
+};
+
+/**
+ * Locks page scrolling for a named reason (e.g. 'loader', 'coming-soon').
+ * Uses a ref-counted set so overlapping overlays never unlock scroll prematurely.
+ */
+export const lockScroll = (reason = 'default') => {
+  activeLocks.add(reason);
+  applyLockState();
+};
+
+/**
+ * Releases a named scroll lock and restores scrolling once no locks remain.
+ */
+export const unlockScroll = (reason = 'default') => {
+  activeLocks.delete(reason);
+  applyLockState();
 };
 
 /**
@@ -29,8 +64,11 @@ export const initSmoothScroll = (options = {}) => {
     destroySmoothScroll();
   }
 
+  const reduced = prefersReducedMotion();
   const instance = new Lenis({
     ...DEFAULT_OPTIONS,
+    smoothWheel: !reduced,
+    syncTouch: !reduced,
     ...options,
   });
 
@@ -48,6 +86,11 @@ export const initSmoothScroll = (options = {}) => {
 
   loadHandler = () => ScrollTrigger.refresh();
   window.addEventListener('load', loadHandler);
+
+  // Honor any overlay scroll lock registered prior to Lenis initialization
+  if (activeLocks.size > 0) {
+    instance.stop();
+  }
 
   return () => {
     if (lenisInstance === instance) {
@@ -68,14 +111,17 @@ export const scrollToTarget = (target, options = {}) => {
   if (typeof window === 'undefined') return;
 
   if (lenisInstance) {
-    lenisInstance.scrollTo(target, options);
+    lenisInstance.scrollTo(target, {
+      ...options,
+      immediate: options.immediate || prefersReducedMotion(),
+    });
     return;
   }
 
   if (typeof target === 'number') {
     window.scrollTo({
       top: target,
-      behavior: options.immediate ? 'instant' : 'smooth',
+      behavior: options.immediate || prefersReducedMotion() ? 'instant' : 'smooth',
     });
   }
 };

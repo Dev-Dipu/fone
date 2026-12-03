@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
-import Loader from './components/Loader';
-import Hero from './components/Hero';
-import GallerySection from './components/GallerySection';
-import ProductSection from './components/ProductSection';
-import TrackShaderSection from './components/TrackShaderSection';
-import Footer from './components/Footer';
-import CustomScrollbar from './components/CustomScrollbar';
+import { ScrollTrigger } from './animations/gsap';
 import ComingSoonPage from './components/ComingSoonPage';
+import CustomScrollbar from './components/CustomScrollbar';
+import Loader from './components/Loader';
+import Footer from './sections/Footer';
+import GallerySection from './sections/GallerySection';
+import Hero from './sections/Hero';
+import ProductSection from './sections/ProductSection';
+import TrackShaderSection from './sections/TrackShaderSection';
 import { getSmoothScroll, initSmoothScroll, scrollToTarget } from './utils/smoothScroll';
 
 const App = () => {
   const [heroVideoReady, setHeroVideoReady] = useState(false);
+  const [loaderActive, setLoaderActive] = useState(true);
   const [comingSoon, setComingSoon] = useState(false);
 
   const handleMorphStart = useCallback(() => {
     setHeroVideoReady(true);
+  }, []);
+
+  const handleLoaderComplete = useCallback(() => {
+    setLoaderActive(false);
   }, []);
 
   const handleBackHome = useCallback(() => {
@@ -23,9 +29,9 @@ const App = () => {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
     window.requestAnimationFrame(() => {
-      getSmoothScroll()?.start();
       scrollToTarget(0, { immediate: true });
       window.scrollTo(0, 0);
+      ScrollTrigger.refresh();
     });
   }, []);
 
@@ -70,6 +76,7 @@ const App = () => {
         setComingSoon(true);
       } else {
         setComingSoon(false);
+        window.requestAnimationFrame(() => ScrollTrigger.refresh());
       }
     };
 
@@ -85,16 +92,21 @@ const App = () => {
     };
   }, []);
 
+  const overlayActive = loaderActive || comingSoon;
+
   return (
     <main className="main min-h-screen w-full bg-black text-white font-['inter']">
-      <Loader onMorphStart={handleMorphStart} />
+      <Loader onMorphStart={handleMorphStart} onComplete={handleLoaderComplete} />
       {comingSoon && <ComingSoonPage onBackHome={handleBackHome} />}
-      <CustomScrollbar />
-      <Hero playVideo={heroVideoReady} />
-      <GallerySection />
-      <ProductSection />
-      <TrackShaderSection />
-      <Footer />
+
+      <div inert={overlayActive}>
+        <CustomScrollbar />
+        <Hero playVideo={heroVideoReady} />
+        <GallerySection />
+        <ProductSection />
+        <TrackShaderSection />
+        <Footer />
+      </div>
     </main>
   );
 };

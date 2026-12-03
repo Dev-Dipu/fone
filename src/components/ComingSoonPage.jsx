@@ -1,22 +1,32 @@
 import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { getSmoothScroll } from '../utils/smoothScroll';
+import { gsap } from '../animations/gsap';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { lockScroll, unlockScroll } from '../utils/smoothScroll';
 import ScrambleText from './ScrambleText';
+
+const BUTTON_CLIP = {
+  clipPath:
+    'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))',
+};
 
 const ComingSoonPage = ({ onBackHome }) => {
   const containerRef = useRef(null);
   const contentRef = useRef(null);
+  const backButtonRef = useRef(null);
+  const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
-    const prevOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = 'hidden';
-    getSmoothScroll()?.stop();
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    lockScroll('coming-soon');
+    backButtonRef.current?.focus({ preventScroll: true });
 
     const container = containerRef.current;
     const content = contentRef.current;
-
     let ctx = null;
-    if (container && content) {
+
+    if (container && content && !reducedMotion) {
       ctx = gsap.context(() => {
         gsap.fromTo(
           container,
@@ -31,28 +41,42 @@ const ComingSoonPage = ({ onBackHome }) => {
       }, containerRef);
     }
 
-    return () => {
-      ctx?.revert();
-      document.documentElement.style.overflow = prevOverflow;
-      getSmoothScroll()?.start();
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        onBackHome?.();
+      }
     };
-  }, []);
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      ctx?.revert();
+      unlockScroll('coming-soon');
+      previousFocus?.focus?.({ preventScroll: true });
+    };
+  }, [onBackHome, reducedMotion]);
 
   return (
     <section
       ref={containerRef}
+      role="dialog"
+      aria-modal="true"
       aria-label="Page coming soon"
       className="fixed inset-0 z-[90] h-dvh w-full overflow-hidden bg-black text-white select-none flex items-center justify-center px-6"
     >
       {/* Full-bleed Track Background */}
       <img
-        src="/images/ogcolorbg.png"
+        src="/images/ogcolorbg.webp"
         alt=""
+        width={1280}
+        height={750}
+        decoding="async"
         draggable="false"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[36%_center] sm:object-center"
       />
 
-      {/* Subtle readability vignette matching reference screenshot */}
+      {/* Subtle readability vignette */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.42)_0%,rgba(0,0,0,0.18)_55%,rgba(0,0,0,0.35)_100%)]"
@@ -70,13 +94,11 @@ const ComingSoonPage = ({ onBackHome }) => {
         </p>
 
         <button
+          ref={backButtonRef}
           type="button"
           onClick={onBackHome}
-          style={{
-            clipPath:
-              'polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px))',
-          }}
-          className="mt-4 sm:mt-5 w-[220px] sm:w-auto inline-flex items-center justify-center bg-[#F5E51B] hover:bg-[#ffef38] active:scale-[0.985] text-black font-['inter'] font-extrabold italic uppercase tracking-[0.01em] text-[11px] sm:text-[clamp(10px,0.9vw,12px)] px-6 sm:px-11 py-2.5 sm:py-3 cursor-pointer transition-all duration-150 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+          style={BUTTON_CLIP}
+          className="mt-4 sm:mt-5 w-[220px] sm:w-auto inline-flex items-center justify-center bg-[#F5E51B] hover:bg-[#ffef38] active:scale-[0.985] text-black font-['inter'] font-extrabold italic uppercase tracking-[0.01em] text-[11px] sm:text-[clamp(10px,0.9vw,12px)] px-6 sm:px-11 py-2.5 sm:py-3 cursor-pointer transition-all duration-150 shadow-[0_8px_24px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
         >
           <ScrambleText text="BACK TO HOME" triggerOnHover />
         </button>

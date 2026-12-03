@@ -1,14 +1,12 @@
-export const TRACK_VERTEX_SHADER = `
-  attribute vec2 aPosition;
-  varying vec2 vUv;
+import { TRACK_SVG_VIEWBOX } from '../data/trackCircuit';
+import {
+  FULLSCREEN_QUAD_VERTEX_SHADER,
+  GLSL_COVER_UV,
+  GLSL_NOISE_BASE,
+  createShaderProgram,
+} from './webglUtils';
 
-  void main() {
-    vUv = aPosition * 0.5 + 0.5;
-    gl_Position = vec4(aPosition, 0.0, 1.0);
-  }
-`;
-
-export const TRACK_FRAGMENT_SHADER = `
+const TRACK_FRAGMENT_SHADER = `
   precision highp float;
 
   varying vec2 vUv;
@@ -17,28 +15,15 @@ export const TRACK_FRAGMENT_SHADER = `
   uniform sampler2D uMask;
   uniform vec2 uResolution;
   uniform vec2 uImageResolution;
-  uniform vec2 uMouse;
   uniform float uTime;
   uniform float uRevealProgress;
   uniform float uWaterY;
   uniform float uGrayscaleAmount;
   uniform float uMonoContrast;
   uniform float uMonoBrightness;
+  uniform float uMotionScale;
 
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
+  ${GLSL_NOISE_BASE}
 
   float fbm(vec2 p) {
     float v = 0.0;
@@ -51,23 +36,12 @@ export const TRACK_FRAGMENT_SHADER = `
     return v;
   }
 
-  vec2 getCoverUv(vec2 uv, vec2 res, vec2 imgRes) {
-    float screenRatio = res.x / max(res.y, 1.0);
-    float imgRatio = imgRes.x / max(imgRes.y, 1.0);
-    vec2 scale = vec2(1.0);
-
-    if (screenRatio > imgRatio) {
-      scale.y = imgRatio / screenRatio;
-    } else {
-      scale.x = screenRatio / imgRatio;
-    }
-
-    return (uv - 0.5) * scale + 0.5;
-  }
+  ${GLSL_COVER_UV}
 
   void main() {
     vec2 screenUv = vec2(vUv.x, 1.0 - vUv.y);
     float p = clamp(uRevealProgress, 0.0, 1.0);
+    float t = uTime * uMotionScale;
 
     // Mask texture: 1.0 left of circuit boundary, 0.0 right of circuit boundary
     float leftMask = texture2D(uMask, screenUv).r;
@@ -75,14 +49,14 @@ export const TRACK_FRAGMENT_SHADER = `
 
     // Multi-layered flowing liquid wave front rising from bottom to top with track completion
     float flowWave =
-      sin(screenUv.x * 11.0 + uTime * 1.45) * 0.018 +
-      sin(screenUv.x * 23.0 - uTime * 2.1 + 1.4) * 0.009;
-    float fluidFbm = fbm(vec2(screenUv.x * 4.5 + uTime * 0.35, screenUv.y * 3.0 - uTime * 0.55));
+      sin(screenUv.x * 11.0 + t * 1.45) * 0.018 +
+      sin(screenUv.x * 23.0 - t * 2.1 + 1.4) * 0.009;
+    float fluidFbm = fbm(vec2(screenUv.x * 4.5 + t * 0.35, screenUv.y * 3.0 - t * 0.55));
     float organicRipple = (fluidFbm - 0.5) * 0.14 + flowWave;
 
-    // Active wave amplitude tapers smoothly to 0 at p=0 and p=1 so idle & final states stay crisp
-    float activeFlow = smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.92, 1.0, p));
-    float waveSurface = uWaterY + organicRipple * (0.35 + 0.65 * activeFlow);
+    // Active wave amplitude tapers smoothly to 0 at p=0, p=1, or under reduced motion
+    float activeFlow = smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.92, 1.0, p)) * uMotionScale;
+    float waveSurface = uWaterY + organicRipple * (0.35 + 0.65 * activeFlow) * uMotionScale;
 
     // 1.0 below the rising water surface, 0.0 above it
     float waterFlood = smoothstep(waveSurface - 0.045, waveSurface + 0.035, screenUv.y);
@@ -96,8 +70,8 @@ export const TRACK_FRAGMENT_SHADER = `
       (flowWave * 0.8)
     ) * meniscus;
 
-    vec2 imgUv = getCoverUv(screenUv + refractOffset, uResolution, uImageResolution);
-    vec4 colorSample = texture2D(uTexture, clamp(imgUv, 0.0, 1.0));
+    vec2 imgUv = getCoverUv(screenUv + refractOffset, uResolution, uImageResolution, 1.0, 0.0);
+    vec4 colorSample = texture2D(uTexture, imgUv);
 
     // Chromatic shimmer right along the liquid color wavefront
     float chromaOffset = meniscus * 0.006;
@@ -124,57 +98,13 @@ export const TRACK_FRAGMENT_SHADER = `
   }
 `;
 
-const compileShader = (gl, type, source) => {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.error('Shader compile error:', gl.getShaderInfoLog(shader));
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-};
-
-export const createTrackShaderProgram = (gl) => {
-  const vert = compileShader(gl, gl.VERTEX_SHADER, TRACK_VERTEX_SHADER);
-  const frag = compileShader(gl, gl.FRAGMENT_SHADER, TRACK_FRAGMENT_SHADER);
-  if (!vert || !frag) return null;
-
-  const program = gl.createProgram();
-  if (!program) return null;
-
-  gl.attachShader(program, vert);
-  gl.attachShader(program, frag);
-  gl.linkProgram(program);
-
-  gl.deleteShader(vert);
-  gl.deleteShader(frag);
-
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.error('Shader link error:', gl.getProgramInfoLog(program));
-    gl.deleteProgram(program);
-    return null;
-  }
-
-  return program;
-};
-
-export const createTextureFromSource = (gl, source) => {
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
-  return texture;
-};
+export const createTrackShaderProgram = (gl) =>
+  createShaderProgram(gl, FULLSCREEN_QUAD_VERTEX_SHADER, TRACK_FRAGMENT_SHADER, 'Track');
 
 /**
  * Generates an offscreen 2D mask canvas where pixels to the left of the
  * rendered SVG circuit boundary are white (#fff) and pixels to the right are black (#000).
+ * Also returns normalized section-space geometry metrics for fast water-level mapping.
  */
 export const drawTrackSplitMask = (maskCanvas, sectionEl, svgEl, pathEl) => {
   if (!maskCanvas || !sectionEl || !svgEl || !pathEl) return null;
@@ -191,11 +121,12 @@ export const drawTrackSplitMask = (maskCanvas, sectionEl, svgEl, pathEl) => {
   const scaleXRatio = width / secRect.width;
   const scaleYRatio = height / secRect.height;
 
-  const svgScale = Math.min(svgRect.width / 212, svgRect.height / 643);
+  const { width: vbW, height: vbH } = TRACK_SVG_VIEWBOX;
+  const svgScale = Math.min(svgRect.width / vbW, svgRect.height / vbH);
+  const svgOffsetTopPx = svgRect.top - secRect.top + (svgRect.height - vbH * svgScale) * 0.5;
   const offsetX =
-    (svgRect.left - secRect.left + (svgRect.width - 212 * svgScale) * 0.5) * scaleXRatio;
-  const offsetY =
-    (svgRect.top - secRect.top + (svgRect.height - 643 * svgScale) * 0.5) * scaleYRatio;
+    (svgRect.left - secRect.left + (svgRect.width - vbW * svgScale) * 0.5) * scaleXRatio;
+  const offsetY = svgOffsetTopPx * scaleYRatio;
 
   const mapX = (svgX) => offsetX + svgX * svgScale * scaleXRatio;
   const mapY = (svgY) => offsetY + svgY * svgScale * scaleYRatio;
@@ -228,5 +159,8 @@ export const drawTrackSplitMask = (maskCanvas, sectionEl, svgEl, pathEl) => {
   return {
     startNormY: mapY(startPoint.y) / height,
     endNormY: mapY(endPoint.y) / height,
+    svgScale,
+    svgOffsetTopPx,
+    sectionHeightPx: secRect.height,
   };
 };

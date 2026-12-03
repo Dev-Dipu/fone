@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import gsap from 'gsap';
+import { gsap, prefersReducedMotion } from '../animations/gsap';
 
 const LETTERS_AND_SYMBOLS = [
   'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm',
@@ -12,9 +12,8 @@ const getRandomGlyph = () =>
   LETTERS_AND_SYMBOLS[Math.floor(Math.random() * LETTERS_AND_SYMBOLS.length)];
 
 /**
- * Codrops LineTextHoverAnimations (V2) character-scramble text component.
- * Triggers on screen entry (IntersectionObserver) and optionally on hover,
- * without any background/underline wipe.
+ * Character-scramble typography reveal triggered on viewport entry and/or hover.
+ * Uses a screen-reader-only text layer so assistive tech always reads intact copy.
  */
 const ScrambleText = ({
   text,
@@ -26,12 +25,13 @@ const ScrambleText = ({
   ...rest
 }) => {
   const containerRef = useRef(null);
-  const charRefs = useRef([]);
+  const gsapCtxRef = useRef(null);
   const isVisibleRef = useRef(false);
 
-  const lines = useMemo(() => String(text).split('\n'), [text]);
+  const normalizedText = String(text);
+  const accessibleText = useMemo(() => normalizedText.replace(/\n+/g, ' '), [normalizedText]);
+  const lines = useMemo(() => normalizedText.split('\n'), [normalizedText]);
 
-  // Flat list of original characters matching charRefs indices
   const originalChars = useMemo(() => {
     const chars = [];
     lines.forEach((line) => {
@@ -43,70 +43,80 @@ const ScrambleText = ({
     return chars;
   }, [lines]);
 
+  const getCharElements = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return [];
+    return Array.from(container.querySelectorAll('[data-scramble-char]'));
+  }, []);
+
   const resetChars = useCallback(() => {
-    charRefs.current.forEach((el, idx) => {
-      if (!el) return;
-      gsap.killTweensOf(el);
+    gsapCtxRef.current?.revert();
+    gsapCtxRef.current = null;
+    const els = getCharElements();
+    els.forEach((el, idx) => {
       if (originalChars[idx] !== undefined) {
         el.textContent = originalChars[idx];
       }
-      gsap.set(el, { opacity: 1 });
+      el.style.opacity = '1';
     });
-  }, [originalChars]);
+  }, [getCharElements, originalChars]);
 
   const animate = useCallback(() => {
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (prefersReducedMotion()) {
       resetChars();
       return;
     }
 
-    const els = charRefs.current.filter(Boolean);
+    const els = getCharElements();
     if (!els.length) return;
 
     resetChars();
 
-    // Scale stagger so short labels match V2's 0.06s cadence and long copy finishes crisply
+    // Scale stagger so short labels keep a brisk 0.055s cadence and long copy finishes crisply
     const stepDelay = Math.min(0.055, 0.7 / Math.max(els.length, 1));
 
-    els.forEach((charEl, position) => {
-      const initialChar = originalChars[position] ?? charEl.textContent;
+    gsapCtxRef.current = gsap.context(() => {
+      const tl = gsap.timeline();
 
-      gsap.fromTo(
-        charEl,
-        { opacity: 0 },
-        {
-          duration: 0.03,
-          repeat: 2,
-          repeatRefresh: true,
-          repeatDelay: 0.05,
-          delay: (position + 1) * stepDelay,
-          opacity: 1,
-          onRepeat: () => {
-            charEl.textContent = getRandomGlyph();
-          },
-          onStart: () => {
-            charEl.textContent = getRandomGlyph();
-          },
-          onComplete: () => {
-            gsap.set(charEl, {
-              delay: 0.08,
-              onComplete: () => {
-                charEl.textContent = initialChar;
-              },
-            });
-          },
-        }
-      );
-    });
-  }, [originalChars, resetChars]);
+      els.forEach((charEl, position) => {
+        const initialChar = originalChars[position] ?? charEl.textContent;
+        const startAt = (position + 1) * stepDelay;
 
-  // Trigger when entering a screen/viewport
+        tl.fromTo(
+          charEl,
+          { opacity: 0 },
+          {
+            duration: 0.03,
+            repeat: 2,
+            repeatRefresh: true,
+            repeatDelay: 0.05,
+            opacity: 1,
+            onStart: () => {
+              charEl.textContent = getRandomGlyph();
+            },
+            onRepeat: () => {
+              charEl.textContent = getRandomGlyph();
+            },
+          },
+          startAt
+        );
+
+        tl.call(
+          () => {
+            charEl.textContent = initialChar;
+          },
+          null,
+          startAt + 0.27
+        );
+      });
+    }, containerRef);
+  }, [getCharElements, originalChars, resetChars]);
+
   useEffect(() => {
     const node = containerRef.current;
-    if (!node || !triggerOnView) return;
+    if (!node || !triggerOnView) {
+      return () => resetChars();
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -130,20 +140,15 @@ const ScrambleText = ({
     };
   }, [animate, resetChars, threshold, triggerOnView]);
 
-  // Re-animate when text prop changes while already visible (e.g. product switch)
-  const prevTextRef = useRef(text);
+  const prevTextRef = useRef(normalizedText);
   useEffect(() => {
-    if (prevTextRef.current !== text) {
-      prevTextRef.current = text;
+    if (prevTextRef.current !== normalizedText) {
+      prevTextRef.current = normalizedText;
       if (isVisibleRef.current) {
         animate();
       }
     }
-  }, [text, animate]);
-
-  // Reset charRefs array on render before populating
-  charRefs.current = [];
-  let charIndex = 0;
+  }, [normalizedText, animate]);
 
   return (
     <Tag
@@ -152,37 +157,35 @@ const ScrambleText = ({
       onMouseEnter={triggerOnHover ? animate : undefined}
       {...rest}
     >
-      {lines.map((line, lineIdx) => {
-        const words = line.split(' ');
-        return (
-          <span key={`line-${lineIdx}`}>
-            {lineIdx > 0 && <br />}
-            {words.map((word, wordIdx) => (
-              <span key={`word-${lineIdx}-${wordIdx}`}>
-                {wordIdx > 0 && ' '}
-                {word && (
-                  <span className="inline-block whitespace-nowrap">
-                    {Array.from(word).map((char) => {
-                      const currentIdx = charIndex++;
-                      return (
+      <span className="sr-only">{accessibleText}</span>
+      <span aria-hidden="true">
+        {lines.map((line, lineIdx) => {
+          const words = line.split(' ');
+          return (
+            <span key={`line-${lineIdx}`}>
+              {lineIdx > 0 && <br />}
+              {words.map((word, wordIdx) => (
+                <span key={`word-${lineIdx}-${wordIdx}`}>
+                  {wordIdx > 0 && ' '}
+                  {word && (
+                    <span className="inline-block whitespace-nowrap">
+                      {Array.from(word).map((char, charIdx) => (
                         <span
-                          key={`char-${currentIdx}`}
-                          ref={(el) => {
-                            charRefs.current[currentIdx] = el;
-                          }}
+                          key={`char-${lineIdx}-${wordIdx}-${charIdx}`}
+                          data-scramble-char
                           className="inline"
                         >
                           {char}
                         </span>
-                      );
-                    })}
-                  </span>
-                )}
-              </span>
-            ))}
-          </span>
-        );
-      })}
+                      ))}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </span>
+          );
+        })}
+      </span>
     </Tag>
   );
 };

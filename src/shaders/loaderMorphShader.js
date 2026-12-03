@@ -1,14 +1,10 @@
-export const LOADER_MORPH_VERTEX_SHADER = `
-  attribute vec2 aPosition;
-  varying vec2 vUv;
+import {
+  FULLSCREEN_QUAD_VERTEX_SHADER,
+  GLSL_NOISE_BASE,
+  createShaderProgram,
+} from './webglUtils';
 
-  void main() {
-    vUv = aPosition * 0.5 + 0.5;
-    gl_Position = vec4(aPosition, 0.0, 1.0);
-  }
-`;
-
-export const LOADER_MORPH_FRAGMENT_SHADER = `
+const LOADER_MORPH_FRAGMENT_SHADER = `
   precision highp float;
 
   varying vec2 vUv;
@@ -17,20 +13,7 @@ export const LOADER_MORPH_FRAGMENT_SHADER = `
   uniform float uProgress;
   uniform float uTime;
 
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
+  ${GLSL_NOISE_BASE}
 
   float fbm(vec2 p) {
     float v = 0.0;
@@ -50,7 +33,7 @@ export const LOADER_MORPH_FRAGMENT_SHADER = `
     // Base loader color matching #c30e19
     vec3 loaderRed = vec3(0.7647, 0.0549, 0.0980);
 
-    // Organic descending liquid wave front (inspired by TrackShaderSection water reveal)
+    // Organic descending liquid wave front
     float activeFlow = smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.92, 1.0, p));
     float waveHarmonics =
       sin(uv.x * 8.5 + uTime * 1.55) * 0.022 +
@@ -79,39 +62,10 @@ export const LOADER_MORPH_FRAGMENT_SHADER = `
   }
 `;
 
-const compileShader = (gl, type, source) => {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.error('Loader morph shader compile error:', gl.getShaderInfoLog(shader));
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
-};
-
-export const createLoaderMorphProgram = (gl) => {
-  const vert = compileShader(gl, gl.VERTEX_SHADER, LOADER_MORPH_VERTEX_SHADER);
-  const frag = compileShader(gl, gl.FRAGMENT_SHADER, LOADER_MORPH_FRAGMENT_SHADER);
-  if (!vert || !frag) return null;
-
-  const program = gl.createProgram();
-  if (!program) return null;
-
-  gl.attachShader(program, vert);
-  gl.attachShader(program, frag);
-  gl.linkProgram(program);
-
-  gl.deleteShader(vert);
-  gl.deleteShader(frag);
-
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.error('Loader morph shader link error:', gl.getProgramInfoLog(program));
-    gl.deleteProgram(program);
-    return null;
-  }
-
-  return program;
-};
+export const createLoaderMorphProgram = (gl) =>
+  createShaderProgram(
+    gl,
+    FULLSCREEN_QUAD_VERTEX_SHADER,
+    LOADER_MORPH_FRAGMENT_SHADER,
+    'Loader morph'
+  );

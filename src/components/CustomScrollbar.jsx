@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { clamp } from '../utils/math';
 import { getSmoothScroll, scrollToTarget } from '../utils/smoothScroll';
 
 const MIN_THUMB_HEIGHT = 36;
@@ -41,7 +42,7 @@ const CustomScrollbar = () => {
 
       const thumbHeight = Math.max((clientHeight / scrollHeight) * trackHeight, MIN_THUMB_HEIGHT);
       const maxThumbTravel = Math.max(trackHeight - thumbHeight, 0);
-      const scrollRatio = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
+      const scrollRatio = clamp(window.scrollY / maxScroll, 0, 1);
       const thumbTop = scrollRatio * maxThumbTravel;
 
       metricsRef.current = { maxScroll, trackHeight, thumbHeight };
@@ -82,7 +83,7 @@ const CustomScrollbar = () => {
     const rect = track.getBoundingClientRect();
     const clickOffset = e.clientY - rect.top - thumbHeight / 2;
     const maxThumbTravel = Math.max(trackHeight - thumbHeight, 1);
-    const ratio = Math.min(Math.max(clickOffset / maxThumbTravel, 0), 1);
+    const ratio = clamp(clickOffset / maxThumbTravel, 0, 1);
 
     scrollToTarget(ratio * maxScroll);
   };
@@ -109,9 +110,7 @@ const CustomScrollbar = () => {
     const deltaY = e.clientY - dragRef.current.startY;
     const nextScrollTop = dragRef.current.startScrollTop + (deltaY / maxThumbTravel) * maxScroll;
 
-    scrollToTarget(Math.min(Math.max(nextScrollTop, 0), maxScroll), {
-      immediate: true,
-    });
+    scrollToTarget(clamp(nextScrollTop, 0, maxScroll), { immediate: true });
   };
 
   const handleThumbPointerEnd = (e) => {
@@ -137,7 +136,7 @@ const CustomScrollbar = () => {
         onPointerUp={handleThumbPointerEnd}
         onPointerCancel={handleThumbPointerEnd}
         style={{ opacity: 0 }}
-        className="w-[5px] rounded-[4px] bg-white/90 hover:bg-white active:bg-white cursor-pointer transition-opacity duration-150 will-change-transform"
+        className="w-[5px] rounded-[4px] bg-white/90 hover:bg-white active:bg-white cursor-pointer transition-opacity duration-150"
       />
     </div>
   );
